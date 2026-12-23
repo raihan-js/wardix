@@ -1,0 +1,21 @@
+{
+  "name": "@wardix/cli",
+  "version": "0.1.0",
+  "description": "Wardix CLI: scan / verify / status for the anti-attack framework.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "main": "./dist/index.js",
+  "bin": {
+    "wardix": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@wardix/core": "*"
+  }
+}

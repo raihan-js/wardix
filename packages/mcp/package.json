@@ -1,0 +1,26 @@
+{
+  "name": "@wardix/mcp",
+  "version": "0.1.0",
+  "description": "MCP server exposing wardix scan / verify / verdict / remediate tools to any agent runtime.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "main": "./dist/index.js",
+  "bin": {
+    "wardix-mcp": "./dist/index.js"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@wardix/core": "*"
+  }
+}

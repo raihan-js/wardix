@@ -1,0 +1,8 @@
+{
+  "name": "@wardix/skill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agensi skill package (Phase 3.2): SKILL.md + thin npx wrapper around @wardix/cli. Constraints: at most 100 files / 5 MB, links inside the package.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module"
+}

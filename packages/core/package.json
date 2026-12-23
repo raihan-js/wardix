@@ -1,0 +1,23 @@
+{
+  "name": "@wardix/core",
+  "version": "0.1.0",
+  "description": "Wardix engine: profile loading, deterministic checks, wall provider adapters, verdict aggregation. Pure logic — no agent-framework dependencies.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
