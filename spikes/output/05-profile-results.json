@@ -1,0 +1,58 @@
+{
+  "spike": "0.5",
+  "steps": [
+    {
+      "name": "compile toy profile",
+      "ok": true,
+      "detail": "✓ profile \"toy\" → 3 check(s) in /home/raihan/Desktop/APPS/core/wardix/profiles/toy/compiled"
+    },
+    {
+      "name": "compiled artifact exists: toy-df-01.rego",
+      "ok": true
+    },
+    {
+      "name": "compiled artifact exists: toy-df-02.rego",
+      "ok": true
+    },
+    {
+      "name": "compiled artifact exists: semgrep/toy-js-01.yaml",
+      "ok": true
+    },
+    {
+      "name": "trivy fails bad fixture (exit 1)",
+      "ok": true,
+      "detail": "exit=1"
+    },
+    {
+      "name": "trivy reports TOY-DF-01 + TOY-DF-02",
+      "ok": true,
+      "detail": "ids=[DS-0001, DS-0002, DS-0026, TOY-DF-01, TOY-DF-02]"
+    },
+    {
+      "name": "trivy clean on fixed fixture (0 TOY-* findings)",
+      "ok": true,
+      "detail": "toy=[]"
+    },
+    {
+      "name": "semgrep flags bad fixture (exit 1 via --error)",
+      "ok": true,
+      "detail": "exit=1"
+    },
+    {
+      "name": "semgrep reports exactly 1 finding (TOY-JS-01)",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "semgrep clean on fixed fixture (exit 0)",
+      "ok": true,
+      "detail": "exit=0 count=0"
+    }
+  ],
+  "pass": true,
+  "toolVersions": {
+    "trivy": "Version: 0.72.0",
+    "semgrep": "1.190.0",
+    "node": "v24.11.0"
+  }
+}

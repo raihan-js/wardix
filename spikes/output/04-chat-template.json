@@ -1,0 +1,21 @@
+{
+  "spike": "0.4-chat-template",
+  "date": "2026-12-23",
+  "modelId": "raihan-js/Qwen3.5-9B-anti-attack-cyber",
+  "ggufFile": "Qwen3.5-9B-anti-attack-cyber-Q4_K_M.gguf",
+  "checks": {
+    "magicOk": true,
+    "ggufVersion": 3,
+    "architecture": "qwen35",
+    "name": "Qwen3.5-9B-RANA-abliterated",
+    "preTokenizers": "qwen35",
+    "tokenizerModel": "gpt2",
+    "hasChatTemplate": true,
+    "templateMatchesRepo": null,
+    "templateHandlesControlTokens": true,
+    "templateLength": 7756,
+    "templatePreview": "{%- set image_count = namespace(value=0) %}\n{%- set video_count = namespace(value=0) %}\n{%- macro render_content(content, do_vision_count, is_system_content=false) %}\n    {%- if content is string %}\n        {{- content }}\n    {%- elif content is iterable and content is not mapping %}\n        {%- for",
+    "metadataKeysParsed": 45
+  },
+  "verdict": "PASS"
+}

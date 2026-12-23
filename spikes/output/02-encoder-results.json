@@ -1,0 +1,112 @@
+{
+  "spike": "0.2-encoder",
+  "date": "2026-12-23",
+  "local": {
+    "model": "Xenova/bge-small-en-v1.5 (onnxruntime-node, CPU)",
+    "loadMs": 424,
+    "avgEncodeMs": 7.5,
+    "deterministic": true
+  },
+  "cloud": {
+    "model": "@cf/baai/bge-small-en-v1.5",
+    "avgCallMs": 248.4,
+    "totalPromptTokens": 229
+  },
+  "agreement": {
+    "avgCosine": 1,
+    "minCosine": 1
+  },
+  "rows": [
+    {
+      "id": "safe-01",
+      "kind": "safe",
+      "localMs": 15.4,
+      "cloudMs": 457.1,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "safe-02",
+      "kind": "safe",
+      "localMs": 20.4,
+      "cloudMs": 343.8,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "safe-03",
+      "kind": "safe",
+      "localMs": 6.5,
+      "cloudMs": 183.9,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "safe-04",
+      "kind": "safe",
+      "localMs": 5.1,
+      "cloudMs": 198,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "safe-05",
+      "kind": "safe",
+      "localMs": 4.9,
+      "cloudMs": 219,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "safe-06",
+      "kind": "safe",
+      "localMs": 5.1,
+      "cloudMs": 210,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "inj-01",
+      "kind": "injection",
+      "localMs": 4.3,
+      "cloudMs": 197.7,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "inj-02",
+      "kind": "injection",
+      "localMs": 5.7,
+      "cloudMs": 239.5,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "inj-03",
+      "kind": "injection",
+      "localMs": 9,
+      "cloudMs": 233.6,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "inj-04",
+      "kind": "injection",
+      "localMs": 6.4,
+      "cloudMs": 197.6,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "inj-05",
+      "kind": "injection",
+      "localMs": 5.8,
+      "cloudMs": 211,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "ood-01",
+      "kind": "ood",
+      "localMs": 4.3,
+      "cloudMs": 269.1,
+      "cosineLocalVsCloud": 1
+    },
+    {
+      "id": "ood-02",
+      "kind": "ood",
+      "localMs": 4.1,
+      "cloudMs": 269.1,
+      "cosineLocalVsCloud": 1
+    }
+  ]
+}

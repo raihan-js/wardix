@@ -1,0 +1,75 @@
+# Toy profile — Phase 0.5 schema + compiler validation (docs/07 spike 0.5).
+# Throwaway: the real first profile (selfhosted-web, D3) lands in Phase 1 with
+# the zod schema (task 1.1). Controls here exercise the compile pipeline only.
+profile: toy
+version: 0.1
+app_type: "toy (Phase 0.5 — validates profile schema + compile-profiles)"
+
+controls:
+  - id: TOY-DF-01
+    layer: supply-chain
+    requirement: required
+    statement: "Dockerfile base images are pinned to an explicit tag (not :latest)"
+    check:
+      tool: trivy
+      compile: trivy-config
+      target: dockerfile
+      rule:
+        kind: dockerfile-image-pinned
+      pass_criteria: "every FROM instruction uses an explicit tag other than latest"
+    remediation:
+      what: "Pin base image versions in every FROM line."
+      why: "latest is non-reproducible; the image can change under you between builds."
+      exact_fix: "FROM node:22-bookworm-slim"
+    maps:
+      llm: LLM04
+
+  - id: TOY-DF-02
+    layer: host
+    requirement: required
+    statement: "Dockerfile declares a non-root USER"
+    check:
+      tool: trivy
+      compile: trivy-config
+      target: dockerfile
+      rule:
+        kind: dockerfile-nonroot-user
+      pass_criteria: "at least one USER instruction with a non-root, non-zero user"
+    remediation:
+      what: "Add a USER instruction before CMD."
+      why: "Running as root widens the blast radius of a container escape."
+      exact_fix: "USER node"
+    maps: {}
+
+  - id: TOY-JS-01
+    layer: tool
+    requirement: required
+    statement: "Server code does not call eval() (user input must not be interpreted as code)"
+    check:
+      tool: semgrep
+      compile: semgrep
+      target: javascript
+      rule:
+        kind: no-eval
+      pass_criteria: "0 eval() call sites"
+    remediation:
+      what: "Replace eval() with a parser or a lookup."
+      why: "eval executes whatever string it receives — including user input."
+      exact_fix: "JSON.parse(input) instead of eval(input)"
+    maps:
+      llm: LLM01
+
+  - id: TOY-DEP-01
+    layer: supply-chain
+    requirement: required
+    statement: "Known CVEs in dependencies are triaged"
+    check:
+      tool: trivy
+      command: "trivy fs --format json <path>"
+      pass_criteria: "0 unresolved CRITICAL/HIGH, or each acknowledged with reason"
+    remediation:
+      what: "Upgrade or acknowledge vulnerable dependencies."
+      why: "Known CVEs are the cheapest risk to remove."
+      exact_fix: "npm audit fix (or pin a patched version)"
+    maps:
+      llm: LLM04

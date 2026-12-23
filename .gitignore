@@ -5,5 +5,10 @@ coverage/
 .env
 .env.*
 !.env.example
-spikes/output/
+
+# spike evidence: commit result JSONs, ignore caches
+spikes/output/*
+!spikes/output/*.json
+
 .DS_Store
+.venv/
