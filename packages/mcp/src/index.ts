@@ -7,6 +7,9 @@
 //   wardix_verdict — posture-only view of a scan (no per-finding detail)
 //   wardix_verify  — re-scan and verify a control's fix landed (or all
 //                    required controls)
+//   wardix_wall    — stage-1 encoder prefilter on untrusted text (Task 1.7):
+//                    injection-like / safe / uncertain + escalation signal.
+//                    Advisory only — never an oracle (docs/01).
 //
 // Thin wrapper over packages/core (AGENTS.md): the engine does the work;
 // this file only speaks MCP. buildServer() takes injectable deps so the whole
@@ -26,7 +29,9 @@ import {
 import {
   aggregateVerdict,
   type ControlRunResult,
+  createEncoderWall,
   detectToolchain,
+  EncoderUnavailableError,
   findProfileDir,
   findProfilesRoot,
   listProfiles,
@@ -38,6 +43,7 @@ import {
   VERSION,
   type Verdict,
   verifyAfterFix,
+  WALL_LABELS,
 } from "@wardix/core";
 
 const SERVER_INFO = { name: "wardix-mcp", version: VERSION } as const;
@@ -55,6 +61,7 @@ export interface McpDeps {
   runProfile: typeof runProfile;
   aggregateVerdict: typeof aggregateVerdict;
   verifyAfterFix: typeof verifyAfterFix;
+  createEncoderWall: typeof createEncoderWall;
 }
 
 export const realDeps: McpDeps = {
@@ -66,6 +73,7 @@ export const realDeps: McpDeps = {
   runProfile,
   aggregateVerdict,
   verifyAfterFix,
+  createEncoderWall,
 };
 
 // ---------------------------------------------------------------------------
@@ -112,6 +120,26 @@ const VERIFY_INPUT = {
   required: ["profile", "target"],
 } as const;
 
+const WALL_INPUT = {
+  type: "object",
+  properties: {
+    text: {
+      type: "string",
+      description: "The untrusted text to screen: a prompt, tool description, or ingested content.",
+    },
+    model: {
+      type: "string",
+      description: "Encoder model id. Defaults to the local ONNX model (Xenova/bge-small-en-v1.5).",
+    },
+    cacheDir: {
+      type: "string",
+      description:
+        "HuggingFace model cache dir. Defaults to ~/.cache/wardix/hf ($WARDIX_HF_CACHE).",
+    },
+  },
+  required: ["text"],
+} as const;
+
 const TOOLS = [
   {
     name: "wardix_status",
@@ -136,6 +164,12 @@ const TOOLS = [
     description:
       "Re-scan a target and verify that a fix landed: the named control (or every required control) must come back ok with zero confirmed findings. A fix is only done when re-verified.",
     inputSchema: VERIFY_INPUT,
+  },
+  {
+    name: "wardix_wall",
+    description:
+      "Stage-1 encoder wall: screen untrusted text (prompt, tool description, ingested content) for prompt-injection similarity. Returns label (injection | safe | uncertain | unavailable), a similarity margin, confidence, and whether the item escalates to stage 2. ADVISORY ONLY — the encoder is a prefilter, never an oracle: 'safe' means nothing injection-like was found by the anchor set, and 'uncertain' always escalates rather than guessing.",
+    inputSchema: WALL_INPUT,
   },
 ] as const;
 
@@ -330,6 +364,53 @@ export function buildServer(deps: McpDeps = realDeps): Server {
             ...results.map((r) => `  ${r.verified ? "✓" : "✗"} ${r.controlId}: ${r.reason}`),
           ].join("\n");
           return textResult(text, { version: VERSION, allVerified, results });
+        }
+
+        case "wardix_wall": {
+          const text = args.text;
+          if (typeof text !== "string" || text.trim().length === 0) {
+            throw new Error("missing required argument: text (the untrusted text to screen)");
+          }
+          let wall: Awaited<ReturnType<typeof deps.createEncoderWall>>;
+          try {
+            wall = await deps.createEncoderWall({
+              model: typeof args.model === "string" ? args.model : undefined,
+              cacheDir: typeof args.cacheDir === "string" ? args.cacheDir : undefined,
+            });
+          } catch (error) {
+            if (error instanceof EncoderUnavailableError) {
+              // Graceful degradation: report unavailability, never a false verdict.
+              return textResult(
+                `wall unavailable — ${error.message} Deterministic checks are unaffected; ` +
+                  `treat this item as untrusted until stage 2 can judge it.`,
+                { version: VERSION, label: WALL_LABELS.unavailable, escalate: true, confidence: 0 },
+              );
+            }
+            throw error;
+          }
+          const classification = await wall.classify(text);
+          const lines = [
+            `wall: ${classification.label} (confidence ${String(
+              Math.round((classification.confidence ?? 0) * 100),
+            )}%, escalate: ${String(classification.escalate ?? false)})`,
+            `margin: ${String(classification.score)}`,
+          ];
+          if (classification.reason) lines.push(classification.reason);
+          if (classification.escalation) {
+            lines.push(
+              `stage 2: ${classification.escalation.handled ? "handled" : "recorded"} — ${classification.escalation.note ?? ""}`,
+            );
+          }
+          return textResult(lines.join("\n"), {
+            version: VERSION,
+            label: classification.label,
+            score: classification.score,
+            confidence: classification.confidence,
+            escalate: classification.escalate,
+            reason: classification.reason,
+            model: classification.model,
+            escalation: classification.escalation,
+          });
         }
 
         default:

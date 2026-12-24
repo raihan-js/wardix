@@ -17,7 +17,9 @@ import { fileURLToPath } from "node:url";
 import {
   aggregateVerdict,
   type ControlRunResult,
+  createEncoderWall,
   detectToolchain,
+  EncoderUnavailableError,
   findProfileDir,
   findProfilesRoot,
   listProfiles,
@@ -29,13 +31,15 @@ import {
   VERSION,
   type Verdict,
   verifyAfterFix,
+  WALL_LABELS,
+  type WallClassification,
 } from "@wardix/core";
 
 // ---------------------------------------------------------------------------
 // Argument parsing
 // ---------------------------------------------------------------------------
 
-export type Command = "status" | "scan" | "verify" | "version" | "help";
+export type Command = "status" | "scan" | "verify" | "wall" | "version" | "help";
 
 export interface ParsedArgs {
   command: Command;
@@ -49,6 +53,10 @@ export interface ParsedArgs {
   domain?: string;
   /** Repo root for tool overrides (e.g. .venv/bin/semgrep). */
   repoRoot?: string;
+  /** Encoder model id for `wall` (default: the 0.2-chosen local ONNX model). */
+  model?: string;
+  /** HuggingFace model cache dir for `wall` (default: ~/.cache/wardix/hf). */
+  cacheDir?: string;
 }
 
 const HELP = `wardix ${VERSION} — anti-attack framework CLI
@@ -58,21 +66,27 @@ Usage:
   wardix scan <profile> [target]    Run a profile scan against target (default: cwd)
   wardix verify <profile> <target> [control-id]
                                     Re-scan and verify a control's fix landed
+  wardix wall <text>                Stage-1 encoder wall: is this untrusted text
+                                    injection-like? (advisory prefilter, not an oracle)
 
 Arguments:
   profile      Profile id (e.g. selfhosted-webapp) or a path to its directory
   target       Path to scan (default: current directory)
   control-id   For verify: check only this control (default: all required)
+  text         For wall: the untrusted text to screen (prompt, tool description,
+               ingested content)
 
 Options:
   --json                 Machine-readable JSON output
   --profile-dir <dir>    Explicit profiles/ root (or $WARDIX_PROFILES)
   --domain <domain>      Domain for email-dns controls
   --repo-root <dir>      Repo root for tool overrides (.venv/bin/semgrep)
+  --model <id>           For wall: encoder model (default: Xenova/bge-small-en-v1.5)
+  --cache-dir <dir>      For wall: model cache dir (or $WARDIX_HF_CACHE)
   -v, --version          Show version
   -h, --help             Show this help
 
-Exit codes: 0 pass/verified · 1 fail/unverified · 2 usage/error
+Exit codes: 0 pass/verified/safe · 1 fail/unverified/flagged · 2 usage/error/unavailable
 `;
 
 /**
@@ -85,6 +99,8 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   let profileDir: string | undefined;
   let domain: string | undefined;
   let repoRoot: string | undefined;
+  let model: string | undefined;
+  let cacheDir: string | undefined;
   let command: Command | undefined;
 
   const takeValue = (i: number, flag: string): [string | undefined, number] => {
@@ -127,6 +143,18 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         i += 1;
         break;
       }
+      case "--model": {
+        const [value] = takeValue(i, arg);
+        model = value;
+        i += 1;
+        break;
+      }
+      case "--cache-dir": {
+        const [value] = takeValue(i, arg);
+        cacheDir = value;
+        i += 1;
+        break;
+      }
       default:
         if (arg.startsWith("-")) {
           throw new UsageError(`unknown flag ${arg}`);
@@ -146,11 +174,13 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     profileDir,
     domain,
     repoRoot,
+    model,
+    cacheDir,
   };
 }
 
 function isCommand(value: string): value is Command {
-  return value === "status" || value === "scan" || value === "verify";
+  return value === "status" || value === "scan" || value === "verify" || value === "wall";
 }
 
 /** Error carrying a usage-exit intent (exit code 2). */
@@ -180,6 +210,7 @@ export interface Deps {
   runProfile: typeof runProfile;
   aggregateVerdict: typeof aggregateVerdict;
   verifyAfterFix: typeof verifyAfterFix;
+  createEncoderWall: typeof createEncoderWall;
 }
 
 export const realDeps: Deps = {
@@ -191,6 +222,7 @@ export const realDeps: Deps = {
   runProfile,
   aggregateVerdict,
   verifyAfterFix,
+  createEncoderWall,
 };
 
 // ---------------------------------------------------------------------------
@@ -339,6 +371,41 @@ export function renderVerify(
   return `${lines.join("\n")}\n`;
 }
 
+/**
+ * Render the encoder-wall classification. The wall is advisory: "safe"
+ * means "nothing injection-like found by the anchor set", never "verified
+ * safe" (docs/01: the encoder is not an oracle).
+ */
+export function renderWall(classification: WallClassification, opts: { json: boolean }): string {
+  if (opts.json) {
+    return `${JSON.stringify({ version: VERSION, classification }, null, 2)}\n`;
+  }
+  const lines: string[] = [];
+  lines.push("wardix wall — stage-1 encoder prefilter");
+  lines.push("");
+  const pct = Math.round((classification.confidence ?? 0) * 100);
+  lines.push(`Verdict:  ${classification.label}  (confidence ${String(pct)}%)`);
+  lines.push(
+    `Margin:   ${String(classification.score)}  (injection-anchor − safe-anchor similarity)`,
+  );
+  if (classification.escalate)
+    lines.push("Escalate: yes — goes to stage 2 before anything trusts it");
+  if (classification.escalation) {
+    lines.push(
+      `          ${classification.escalation.handled ? "handled" : "recorded"}: ${classification.escalation.note ?? ""}`,
+    );
+  }
+  lines.push(`Model:    ${classification.model ?? "unknown"}`);
+  lines.push("");
+  if (classification.reason) lines.push(classification.reason);
+  if (classification.label === WALL_LABELS.safe) {
+    lines.push("");
+    lines.push("Advisory only — deterministic checks and stage 2 still apply.");
+  }
+  lines.push("");
+  return `${lines.join("\n")}\n`;
+}
+
 // ---------------------------------------------------------------------------
 // Command implementations
 // ---------------------------------------------------------------------------
@@ -405,6 +472,29 @@ async function cmdVerify(deps: Deps, args: ParsedArgs, io: Io): Promise<number> 
   return results.every((r) => r.verified) ? 0 : 1;
 }
 
+async function cmdWall(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
+  const text = args.positional[0];
+  if (!text) {
+    throw new UsageError("wall requires <text> — the untrusted text to screen");
+  }
+  let wall: Awaited<ReturnType<typeof deps.createEncoderWall>>;
+  try {
+    wall = await deps.createEncoderWall({ model: args.model, cacheDir: args.cacheDir });
+  } catch (error) {
+    if (error instanceof EncoderUnavailableError) {
+      // Graceful degradation: the wall is additive; say so and exit 2.
+      io.stderr(`wardix: ${error.message}\n`);
+      return 2;
+    }
+    throw error;
+  }
+  const classification = await wall.classify(text);
+  io.stdout(renderWall(classification, { json: args.json }));
+  if (classification.label === WALL_LABELS.safe) return 0;
+  if (classification.label === WALL_LABELS.unavailable) return 2;
+  return 1;
+}
+
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
@@ -439,6 +529,7 @@ export async function run(
     if (args.command === "status") return await cmdStatus(deps, args, io);
     if (args.command === "scan") return await cmdScan(deps, args, io);
     if (args.command === "verify") return await cmdVerify(deps, args, io);
+    if (args.command === "wall") return await cmdWall(deps, args, io);
   } catch (error) {
     io.stderr(`wardix: ${error instanceof Error ? error.message : String(error)}\n`);
     return 2;
