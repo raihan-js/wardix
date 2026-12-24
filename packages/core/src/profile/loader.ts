@@ -3,7 +3,7 @@
 // never hard-codes criteria (AGENTS.md): everything comes through here.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { parse as parseYaml } from "yaml";
 
@@ -39,4 +39,74 @@ export function listProfiles(profilesRoot: string): string[] {
     .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, "profile.yaml")))
     .map((entry) => join(root, entry.name))
     .sort();
+}
+
+/**
+ * Find the nearest profiles/ root at or above startDir (default cwd) that
+ * contains at least one profile. Returns null when nothing is found.
+ * Used by `wardix status` to list the profiles visible from the current repo.
+ */
+export function findProfilesRoot(startDir?: string): string | null {
+  let dir = resolve(startDir ?? process.cwd());
+  for (;;) {
+    const candidate = join(dir, "profiles");
+    if (existsSync(candidate) && listProfiles(candidate).length > 0) return candidate;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
+export interface FindProfileOptions {
+  /** Directory to walk up from when searching (default: process.cwd()). */
+  startDir?: string;
+  /** Extra profiles/ roots to try before the walk-up (e.g. $WARDIX_PROFILES). */
+  profilesRoot?: string;
+}
+
+/**
+ * Resolve a profile id (e.g. "selfhosted-webapp") to its directory.
+ *
+ * Search order:
+ *   1. an absolute/relative path that IS a profile directory (contains profile.yaml),
+ *   2. opts.profilesRoot/<id>,
+ *   3. walking up from startDir (default cwd), checking <dir>/profiles/<id> at
+ *      every level — so `wardix scan` works from anywhere inside the repo.
+ *
+ * Returns the profile directory; throws a descriptive error listing what was
+ * tried when nothing matches.
+ */
+export function findProfileDir(id: string, opts: FindProfileOptions = {}): string {
+  // 1. Direct path to a profile directory.
+  if (id.includes("/") || id.includes("\\")) {
+    const dir = resolve(id);
+    if (existsSync(join(dir, "profile.yaml"))) return dir;
+    throw new Error(`wardix: no profile.yaml at ${dir}`);
+  }
+
+  const tried: string[] = [];
+
+  // 2. Explicit profiles root.
+  if (opts.profilesRoot) {
+    const candidate = join(resolve(opts.profilesRoot), id);
+    tried.push(candidate);
+    if (existsSync(join(candidate, "profile.yaml"))) return candidate;
+  }
+
+  // 3. Walk up from startDir looking for profiles/<id>.
+  let dir = resolve(opts.startDir ?? process.cwd());
+  for (;;) {
+    const candidate = join(dir, "profiles", id);
+    tried.push(candidate);
+    if (existsSync(join(candidate, "profile.yaml"))) return candidate;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+
+  throw new Error(
+    `wardix: profile "${id}" not found (tried:\n  ${tried.join("\n  ")}).\n` +
+      "Set WARDIX_PROFILES or pass --profile-dir to point at a profiles/ root.",
+  );
 }

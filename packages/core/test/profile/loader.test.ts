@@ -16,7 +16,7 @@ import {
   parseCitationsYaml,
   parseProfileYaml,
 } from "../../src/profile/index";
-import { listProfiles, loadProfile } from "../../src/profile/loader";
+import { findProfileDir, listProfiles, loadProfile } from "../../src/profile/loader";
 import {
   DEP_APP,
   PROFILES,
@@ -99,6 +99,36 @@ describe("listProfiles", () => {
 
   it("returns an empty list for a missing root", () => {
     expect(listProfiles(join(PROFILES, "does-not-exist"))).toEqual([]);
+  });
+});
+
+describe("findProfileDir", () => {
+  it("resolves a committed profile by id from a walk-up startDir", () => {
+    // startDir is a subdirectory of the repo; the walk-up must find profiles/.
+    const dir = findProfileDir("toy", { startDir: join(REPO_ROOT, "packages", "core") });
+    expect(dir).toBe(TOY_PROFILE_DIR);
+  });
+
+  it("resolves via an explicit profilesRoot", () => {
+    const dir = findProfileDir("selfhosted-webapp", { profilesRoot: PROFILES });
+    expect(dir).toBe(SELFWEB_PROFILE_DIR);
+  });
+
+  it("accepts a direct path to a profile directory", () => {
+    const dir = findProfileDir(TOY_PROFILE_DIR);
+    expect(dir).toBe(TOY_PROFILE_DIR);
+  });
+
+  it("throws a descriptive error listing what it tried", () => {
+    expect(() => findProfileDir("no-such-profile", { startDir: REPO_ROOT })).toThrow(
+      /not found[\s\S]*no-such-profile|WARDIX_PROFILES/,
+    );
+  });
+
+  it("throws for a direct path without profile.yaml", () => {
+    expect(() => findProfileDir(join(REPO_ROOT, "fixtures", "toy-app"))).toThrow(
+      /no profile\.yaml/,
+    );
   });
 });
 

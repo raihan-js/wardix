@@ -163,5 +163,12 @@ export { parseGitleaksReport, runGitleaksControl } from "./gitleaks";
 export { bandFromCvss, runOsvControl } from "./osv";
 export { mapSemgrepSeverity, resolveSemgrepBinary, runSemgrepGroup } from "./semgrep";
 export { defaultExecutor, splitCommand, substitute } from "./spawn";
+export {
+  type DetectToolchainOptions,
+  detectToolchain,
+  type ToolchainReport,
+  type ToolStatus,
+} from "./toolchain";
 export { mapTrivySeverity, runTrivyCommand, runTrivyConfigGroup } from "./trivy";
 export type { ControlRunResult, ControlStatus, Executor, ScanContext, ToolResult } from "./types";
+export { findVenvSemgrep } from "./venv";

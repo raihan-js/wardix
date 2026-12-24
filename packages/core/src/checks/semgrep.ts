@@ -15,11 +15,11 @@
 // Severity mapping (extra.severity, [A] engine policy): ERROR→high,
 // WARNING→medium, INFO→info.
 
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Control } from "../profile/schema";
 import type { Finding, Severity } from "../types";
 import type { ControlRunResult, Executor, ScanContext } from "./types";
+import { findVenvSemgrep } from "./venv";
 
 const SEMGREP_SEVERITY: Record<string, Severity> = {
   ERROR: "high",
@@ -33,13 +33,7 @@ export function mapSemgrepSeverity(raw: string | undefined): Severity {
 
 /** Resolve the semgrep binary: repo .venv first (spike layout), then PATH. */
 export function resolveSemgrepBinary(ctx: ScanContext): string | null {
-  const candidates = ctx.repoRoot
-    ? [join(ctx.repoRoot, ".venv", "bin", "semgrep"), "semgrep"]
-    : ["semgrep"];
-  for (const candidate of candidates) {
-    if (candidate === "semgrep" || existsSync(candidate)) return candidate;
-  }
-  return null;
+  return findVenvSemgrep(ctx.repoRoot) ?? "semgrep";
 }
 
 interface SemgrepResult {

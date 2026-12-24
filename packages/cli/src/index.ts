@@ -1,55 +1,474 @@
+// Wardix CLI (Phase 1.5): scan / verify / status. Thin wrapper over
+// packages/core (AGENTS.md: the CLI stays thin; the engine does the work).
+//
+// Design for testability: argument parsing and rendering are pure functions;
+// run() takes an injectable Io (stdout/stderr) and an optional Deps bag so the
+// whole command surface can be unit-tested without real scanner binaries.
+// Gated e2e tests (test/cli.test.ts) drive run() with the real core.
+//
+// Exit codes (scanner convention, so CI can gate on them — roadmap 1.8):
+//   0  pass / verified / informational status
+//   1  scan FAIL or an unverified control remains
+//   2  usage error, profile not found, or a required tool is missing
+
+import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-// Wardix CLI (Phase 1.5): scan / verify / status. Scaffold: argument parsing
-// and status output only — engine wiring lands with packages/core (docs/07).
+import {
+  aggregateVerdict,
+  type ControlRunResult,
+  detectToolchain,
+  findProfileDir,
+  findProfilesRoot,
+  listProfiles,
+  loadProfile,
+  type Profile,
+  runProfile,
+  type ScanContext,
+  type ToolchainReport,
+  VERSION,
+  type Verdict,
+  verifyAfterFix,
+} from "@wardix/core";
 
-const HELP = `wardix — anti-attack framework CLI (scaffold)
+// ---------------------------------------------------------------------------
+// Argument parsing
+// ---------------------------------------------------------------------------
+
+export type Command = "status" | "scan" | "verify" | "version" | "help";
+
+export interface ParsedArgs {
+  command: Command;
+  /** Positional args after the command (profile id, target, control id). */
+  positional: string[];
+  /** Machine-readable JSON output. */
+  json: boolean;
+  /** Explicit profiles/ root (or a direct profile directory). */
+  profileDir?: string;
+  /** Domain for email-dns controls. */
+  domain?: string;
+  /** Repo root for tool overrides (e.g. .venv/bin/semgrep). */
+  repoRoot?: string;
+}
+
+const HELP = `wardix ${VERSION} — anti-attack framework CLI
 
 Usage:
-  wardix [command]
+  wardix status                     Show engine + toolchain status
+  wardix scan <profile> [target]    Run a profile scan against target (default: cwd)
+  wardix verify <profile> <target> [control-id]
+                                    Re-scan and verify a control's fix landed
 
-Commands:
-  status     Show engine status (default)
-  scan       Run a profile scan (Phase 1.5)
-  verify     Re-run deterministic checks (Phase 1.5)
+Arguments:
+  profile      Profile id (e.g. selfhosted-webapp) or a path to its directory
+  target       Path to scan (default: current directory)
+  control-id   For verify: check only this control (default: all required)
 
 Options:
-  -v, --version  Show version
-  -h, --help     Show this help
+  --json                 Machine-readable JSON output
+  --profile-dir <dir>    Explicit profiles/ root (or $WARDIX_PROFILES)
+  --domain <domain>      Domain for email-dns controls
+  --repo-root <dir>      Repo root for tool overrides (.venv/bin/semgrep)
+  -v, --version          Show version
+  -h, --help             Show this help
+
+Exit codes: 0 pass/verified · 1 fail/unverified · 2 usage/error
 `;
 
-export function parseArgs(argv: readonly string[]): {
-  command: "status" | "scan" | "verify" | "version" | "help";
-} {
-  for (const arg of argv) {
-    if (arg === "--version" || arg === "-v") return { command: "version" };
-    if (arg === "--help" || arg === "-h") return { command: "help" };
-    if (arg === "scan") return { command: "scan" };
-    if (arg === "verify") return { command: "verify" };
+/**
+ * Parse argv into a command + flags + positionals. Tolerant of flag order;
+ * unknown flags are collected rather than fatal so callers can report them.
+ */
+export function parseArgs(argv: readonly string[]): ParsedArgs {
+  const positional: string[] = [];
+  let json = false;
+  let profileDir: string | undefined;
+  let domain: string | undefined;
+  let repoRoot: string | undefined;
+  let command: Command | undefined;
+
+  const takeValue = (i: number, flag: string): [string | undefined, number] => {
+    const value = argv[i + 1];
+    if (value === undefined || value.startsWith("-")) {
+      throw new UsageError(`flag ${flag} requires a value`);
+    }
+    return [value, i + 1];
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] as string;
+    switch (arg) {
+      case "--json":
+        json = true;
+        break;
+      case "-v":
+      case "--version":
+        command = "version";
+        break;
+      case "-h":
+      case "--help":
+        command = "help";
+        break;
+      case "--profile-dir": {
+        const [value] = takeValue(i, arg);
+        profileDir = value;
+        i += 1;
+        break;
+      }
+      case "--domain": {
+        const [value] = takeValue(i, arg);
+        domain = value;
+        i += 1;
+        break;
+      }
+      case "--repo-root": {
+        const [value] = takeValue(i, arg);
+        repoRoot = value;
+        i += 1;
+        break;
+      }
+      default:
+        if (arg.startsWith("-")) {
+          throw new UsageError(`unknown flag ${arg}`);
+        }
+        if (command === undefined && isCommand(arg)) {
+          command = arg;
+        } else {
+          positional.push(arg);
+        }
+    }
   }
-  return { command: "status" };
+
+  return {
+    command: command ?? "status",
+    positional,
+    json,
+    profileDir,
+    domain,
+    repoRoot,
+  };
 }
 
-export function version(): string {
-  return "0.1.0";
+function isCommand(value: string): value is Command {
+  return value === "status" || value === "scan" || value === "verify";
 }
 
-export function main(argv: readonly string[] = process.argv.slice(2)): void {
-  const { command } = parseArgs(argv);
-  if (command === "version") {
-    process.stdout.write(`wardix ${version()}\n`);
-    return;
+/** Error carrying a usage-exit intent (exit code 2). */
+export class UsageError extends Error {}
+
+// ---------------------------------------------------------------------------
+// Injectable IO + dependencies
+// ---------------------------------------------------------------------------
+
+export interface Io {
+  stdout(text: string): void;
+  stderr(text: string): void;
+}
+
+export const processIo: Io = {
+  stdout: (text) => process.stdout.write(text),
+  stderr: (text) => process.stderr.write(text),
+};
+
+/** Everything run() touches, so tests can swap in fakes. Defaults = real core. */
+export interface Deps {
+  detectToolchain: typeof detectToolchain;
+  findProfileDir: typeof findProfileDir;
+  findProfilesRoot: typeof findProfilesRoot;
+  loadProfile: typeof loadProfile;
+  listProfiles: typeof listProfiles;
+  runProfile: typeof runProfile;
+  aggregateVerdict: typeof aggregateVerdict;
+  verifyAfterFix: typeof verifyAfterFix;
+}
+
+export const realDeps: Deps = {
+  detectToolchain,
+  findProfileDir,
+  findProfilesRoot,
+  loadProfile,
+  listProfiles,
+  runProfile,
+  aggregateVerdict,
+  verifyAfterFix,
+};
+
+// ---------------------------------------------------------------------------
+// Rendering (pure)
+// ---------------------------------------------------------------------------
+
+const SEVERITY_ORDER = ["critical", "high", "medium", "low", "info"] as const;
+
+function severityRank(sev: string): number {
+  const idx = SEVERITY_ORDER.indexOf(sev as (typeof SEVERITY_ORDER)[number]);
+  return idx === -1 ? SEVERITY_ORDER.length : idx;
+}
+
+/** Render a human-readable status report. */
+export function renderStatus(
+  toolchain: ToolchainReport,
+  profiles: string[],
+  opts: { json: boolean },
+): string {
+  if (opts.json) {
+    return `${JSON.stringify(
+      { version: VERSION, allAvailable: toolchain.allAvailable, tools: toolchain.tools, profiles },
+      null,
+      2,
+    )}\n`;
   }
-  if (command === "help") {
-    process.stdout.write(HELP);
-    return;
+  const lines: string[] = [];
+  lines.push(`wardix ${VERSION} — status`);
+  lines.push("");
+  lines.push("Toolchain:");
+  for (const tool of toolchain.tools) {
+    const mark = tool.available ? "✓" : "✗";
+    const detail = tool.available ? (tool.version ?? "") : (tool.version ?? "not found");
+    lines.push(`  ${mark} ${tool.name.padEnd(12)} ${detail}`);
   }
-  process.stdout.write(
-    `wardix ${version()} — scaffold. Command "${command}" is not wired yet; ` +
-      "the engine lands in Phase 1 (docs/07).\n",
+  lines.push("");
+  lines.push(toolchain.allAvailable ? "All tools available." : "Some tools missing (see ✗ above).");
+  lines.push("");
+  lines.push(`Profiles (${profiles.length}):`);
+  for (const p of profiles) lines.push(`  - ${p}`);
+  lines.push("");
+  return `${lines.join("\n")}\n`;
+}
+
+/** Render a scan verdict + findings + plain-language fixes. */
+export function renderScan(profile: Profile, verdict: Verdict, opts: { json: boolean }): string {
+  if (opts.json) {
+    return `${JSON.stringify(
+      {
+        version: VERSION,
+        profile: profile.profile,
+        verdict,
+      },
+      null,
+      2,
+    )}\n`;
+  }
+
+  const lines: string[] = [];
+  const banner = verdict.passed ? "PASS" : "FAIL";
+  lines.push(`wardix scan — ${profile.profile}`);
+  lines.push("");
+  lines.push(`Target:   ${verdict.target}`);
+  lines.push(`Profile:  ${profile.profile} v${String(profile.version)} — ${profile.app_type}`);
+  lines.push(`Verdict:  ${banner}  (confidence ${Math.round(verdict.confidence * 100)}%)`);
+  lines.push("");
+
+  if (verdict.failingControls.length > 0) {
+    lines.push(`Failing control${verdict.failingControls.length === 1 ? "" : "s"}:`);
+    for (const id of verdict.failingControls) {
+      const control = profile.controls.find((c) => c.id === id);
+      const label = control ? ` — ${control.statement}` : "";
+      lines.push(`  • ${id}${label}`);
+    }
+    lines.push("");
+  }
+
+  const confirmed = verdict.findings
+    .filter((f) => f.status === "confirmed")
+    .sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
+  const unconfirmed = verdict.findings.filter((f) => f.status === "unconfirmed");
+
+  if (confirmed.length > 0) {
+    lines.push(`Confirmed findings (${confirmed.length}):`);
+    for (const f of confirmed) {
+      const where = f.file ? `  ${f.file}${f.line ? `:${String(f.line)}` : ""}` : "";
+      lines.push(`  [${f.severity.toUpperCase()}] ${f.controlId}  ${f.title}${where}`);
+    }
+    lines.push("");
+  }
+
+  if (unconfirmed.length > 0) {
+    lines.push(
+      `Unconfirmed findings (${unconfirmed.length}) — reported, excluded from the verdict:`,
+    );
+    for (const f of unconfirmed) {
+      lines.push(`  [unconfirmed] ${f.controlId}  ${f.title}`);
+    }
+    lines.push("");
+  }
+
+  // Plain-language fix summary — the deliverable non-technical owners read.
+  const fixable = confirmed.filter((f) => f.remediation);
+  if (fixable.length > 0) {
+    lines.push("How to fix:");
+    const seen = new Set<string>();
+    let n = 1;
+    for (const f of fixable) {
+      if (seen.has(f.remediation as string)) continue;
+      seen.add(f.remediation as string);
+      lines.push(`  ${String(n)}. (${f.controlId}) ${f.remediation}`);
+      n += 1;
+    }
+    lines.push("");
+  }
+
+  if (verdict.notes.length > 0) {
+    lines.push("Notes:");
+    for (const note of verdict.notes) lines.push(`  - ${note}`);
+    lines.push("");
+  }
+
+  lines.push(`Generated ${verdict.generatedAt} in ${String(verdict.findings.length)} finding(s).`);
+  return `${lines.join("\n")}\n`;
+}
+
+/** Render verify output. */
+export function renderVerify(
+  results: Array<{ controlId: string; verified: boolean; reason: string }>,
+  opts: { json: boolean },
+): string {
+  if (opts.json) {
+    return `${JSON.stringify({ version: VERSION, results }, null, 2)}\n`;
+  }
+  const lines: string[] = [];
+  lines.push("wardix verify");
+  lines.push("");
+  const allVerified = results.every((r) => r.verified);
+  lines.push(allVerified ? "All checked controls verified." : "Some controls still need work:");
+  lines.push("");
+  for (const r of results) {
+    const mark = r.verified ? "✓" : "✗";
+    lines.push(`  ${mark} ${r.controlId}: ${r.reason}`);
+  }
+  lines.push("");
+  return `${lines.join("\n")}\n`;
+}
+
+// ---------------------------------------------------------------------------
+// Command implementations
+// ---------------------------------------------------------------------------
+
+/** Resolve the scan context from parsed flags + a located profile dir. */
+function buildContext(args: ParsedArgs, profileDir: string, target: string): ScanContext {
+  const ctx: ScanContext = { target, profileDir };
+  if (args.domain) ctx.domain = args.domain;
+  if (args.repoRoot) ctx.repoRoot = args.repoRoot;
+  return ctx;
+}
+
+async function cmdStatus(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
+  const profilesRoot =
+    args.profileDir ?? process.env.WARDIX_PROFILES ?? deps.findProfilesRoot(process.cwd());
+  const toolchain = deps.detectToolchain(args.repoRoot ? { repoRoot: args.repoRoot } : {});
+  const profiles = profilesRoot ? deps.listProfiles(profilesRoot) : [];
+  io.stdout(renderStatus(toolchain, profiles, { json: args.json }));
+  return 0;
+}
+
+async function cmdScan(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
+  const profileId = args.positional[0];
+  if (!profileId) {
+    throw new UsageError("scan requires a profile id (or path to a profile directory)");
+  }
+  const target = args.positional[1] ?? process.cwd();
+  const profileDir = deps.findProfileDir(profileId, {
+    startDir: process.cwd(),
+    profilesRoot: args.profileDir ?? process.env.WARDIX_PROFILES,
+  });
+  const { profile } = deps.loadProfile(profileDir);
+  const ctx = buildContext(args, profileDir, target);
+  const report = await deps.runProfile(profile, ctx);
+  const verdict = deps.aggregateVerdict(profile, target, report.results);
+  io.stdout(renderScan(profile, verdict, { json: args.json }));
+  return verdict.passed ? 0 : 1;
+}
+
+async function cmdVerify(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
+  const profileId = args.positional[0];
+  const target = args.positional[1];
+  if (!profileId || !target) {
+    throw new UsageError("verify requires <profile> and <target> [control-id]");
+  }
+  const controlId = args.positional[2];
+  const profileDir = deps.findProfileDir(profileId, {
+    startDir: process.cwd(),
+    profilesRoot: args.profileDir ?? process.env.WARDIX_PROFILES,
+  });
+  const { profile } = deps.loadProfile(profileDir);
+  const ctx = buildContext(args, profileDir, target);
+  // Re-scan to get fresh results, then verify the named control (or all required).
+  const report = await deps.runProfile(profile, ctx);
+  const idsToCheck = controlId
+    ? [controlId]
+    : profile.controls.filter((c) => c.requirement === "required").map((c) => c.id);
+
+  const results = idsToCheck.map((id) => {
+    const v = deps.verifyAfterFix(profile, id, report.results as ControlRunResult[]);
+    return { controlId: id, verified: v.verified, reason: v.reason };
+  });
+  io.stdout(renderVerify(results, { json: args.json }));
+  return results.every((r) => r.verified) ? 0 : 1;
+}
+
+// ---------------------------------------------------------------------------
+// Entry point
+// ---------------------------------------------------------------------------
+
+/** Run the CLI. Returns the process exit code. Testable via io + deps. */
+export async function run(
+  argv: readonly string[],
+  io: Io = processIo,
+  deps: Deps = realDeps,
+): Promise<number> {
+  let args: ParsedArgs;
+  try {
+    args = parseArgs(argv);
+  } catch (error) {
+    if (error instanceof UsageError) {
+      io.stderr(`wardix: ${error.message}\n\nRun 'wardix --help' for usage.\n`);
+      return 2;
+    }
+    throw error;
+  }
+
+  if (args.command === "version") {
+    io.stdout(`wardix ${VERSION}\n`);
+    return 0;
+  }
+  if (args.command === "help") {
+    io.stdout(HELP);
+    return 0;
+  }
+
+  try {
+    if (args.command === "status") return await cmdStatus(deps, args, io);
+    if (args.command === "scan") return await cmdScan(deps, args, io);
+    if (args.command === "verify") return await cmdVerify(deps, args, io);
+  } catch (error) {
+    io.stderr(`wardix: ${error instanceof Error ? error.message : String(error)}\n`);
+    return 2;
+  }
+  return 2;
+}
+
+// Only auto-run when executed as a program (not when imported by tests).
+// realpathSync on both sides: npm/npx invokes the bin through a symlink
+// (node_modules/.bin/wardix), while import.meta.url is the resolved path.
+function invokedDirectly(): boolean {
+  const argv1 = process.argv[1];
+  if (!argv1) return false;
+  try {
+    return realpathSync(argv1) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (invokedDirectly()) {
+  run(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      process.stderr.write(
+        `wardix: fatal — ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      process.exitCode = 2;
+    },
   );
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
 }
