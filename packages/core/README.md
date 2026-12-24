@@ -1,4 +1,4 @@
-# @wardix/core
+# wardix-core
 
 Wardix engine — profile loading (zod-validated YAML), deterministic checks
 (trivy / semgrep / gitleaks / dns via subprocess), the encoder wall provider,

@@ -1,4 +1,4 @@
-# @wardix/mcp
+# wardix-mcp
 
 MCP server exposing wardix scan / verify / verdict / status / wall tools to any
 agent runtime (OpenCode, Claude Desktop, …) over stdio.

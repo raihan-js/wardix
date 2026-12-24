@@ -1,5 +1,5 @@
 {
-  "name": "@wardix/cli",
+  "name": "wardix",
   "version": "0.1.0",
   "description": "Wardix CLI: scan / verify / status for the anti-attack framework.",
   "license": "SEE LICENSE IN LICENSE",
@@ -26,6 +26,6 @@
     "prepack": "node ../../scripts/bundle-profiles.mjs"
   },
   "dependencies": {
-    "@wardix/core": "*"
+    "wardix-core": "*"
   }
 }

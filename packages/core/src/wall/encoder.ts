@@ -70,7 +70,7 @@ export class EncoderUnavailableError extends Error {
 
 /**
  * Local ONNX embedder (the spike-0.2 path). @huggingface/transformers and
- * onnxruntime-node are imported lazily, so `import { … } from "@wardix/core"`
+ * onnxruntime-node are imported lazily, so `import { … } from "wardix-core"`
  * and `wardix status` never pay for the native runtime unless the wall is
  * actually used. Throws EncoderUnavailableError when the model cannot load
  * (e.g. offline with a cold cache).

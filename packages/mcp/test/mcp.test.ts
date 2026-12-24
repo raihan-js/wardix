@@ -14,7 +14,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { AnchorSet, Embedder, Finding, ScanReport, ToolchainReport } from "@wardix/core";
+import { describe, expect, it } from "vitest";
+import type { AnchorSet, Embedder, Finding, ScanReport, ToolchainReport } from "wardix-core";
 import {
   aggregateVerdict,
   EncoderUnavailableError,
@@ -22,8 +23,7 @@ import {
   loadProfile,
   VERSION,
   verifyAfterFix,
-} from "@wardix/core";
-import { describe, expect, it } from "vitest";
+} from "wardix-core";
 import {
   PROFILES,
   REPO_ROOT,

@@ -1,4 +1,4 @@
-# @wardix/cli
+# wardix
 
 Wardix CLI — `wardix status | scan | verify | wall`. Tells non-technical users
 whether their app is secure enough: a local criteria layer that checks,

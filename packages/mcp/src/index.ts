@@ -45,7 +45,7 @@ import {
   type Verdict,
   verifyAfterFix,
   WALL_LABELS,
-} from "@wardix/core";
+} from "wardix-core";
 
 // Built-in profiles bundled with this package (scripts/bundle-profiles.mjs
 // copies the repo's profiles/ here at prepack time). Last resort for

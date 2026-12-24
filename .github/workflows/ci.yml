@@ -16,7 +16,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # Build before test: the CLI/MCP tests import @wardix/core from its
+      # Build before test: the CLI/MCP tests import wardix-core from its
       # pre-built dist (package.json "exports" points there); a fresh CI
       # checkout has no dist until build runs.
       - run: npm run build

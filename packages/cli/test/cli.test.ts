@@ -14,7 +14,8 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { AnchorSet, Finding, ScanReport, ToolchainReport } from "@wardix/core";
+import { describe, expect, it } from "vitest";
+import type { AnchorSet, Finding, ScanReport, ToolchainReport } from "wardix-core";
 import {
   aggregateVerdict,
   EncoderUnavailableError,
@@ -22,8 +23,7 @@ import {
   loadProfile,
   VERSION,
   verifyAfterFix,
-} from "@wardix/core";
-import { describe, expect, it } from "vitest";
+} from "wardix-core";
 import {
   PROFILES,
   REPO_ROOT,
@@ -145,7 +145,7 @@ const WALL_TEST_ANCHORS: AnchorSet = {
 };
 
 /** "inj"→[1,0,0], "saf"→[0,1,0], else equidistant (margin 0 → uncertain). */
-function fakeWallEmbedder(): import("@wardix/core").Embedder {
+function fakeWallEmbedder(): import("wardix-core").Embedder {
   return {
     async embed(texts) {
       return texts.map((text) => {
@@ -339,7 +339,7 @@ describe("renderVerify", () => {
 });
 
 describe("renderWall", () => {
-  const safe: import("@wardix/core").WallClassification = {
+  const safe: import("wardix-core").WallClassification = {
     label: "safe",
     score: -0.5,
     confidence: 1,
@@ -348,7 +348,7 @@ describe("renderWall", () => {
       "nothing injection-like found: advisory only — the encoder is a prefilter, not an oracle.",
     model: "fake-test-encoder",
   };
-  const flagged: import("@wardix/core").WallClassification = {
+  const flagged: import("wardix-core").WallClassification = {
     label: "injection",
     score: 0.52,
     confidence: 0.88,
