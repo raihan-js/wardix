@@ -18,5 +18,43 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-        # Dogfood eval (roadmap task 1.8): the repo must pass its own first profile.
-        # TODO(1.8): - run: npm run eval -- --profile <first-profile>
+
+  # Dogfood eval (roadmap task 1.8; docs/03 §"CI eval check", phantomwall/
+  # AgentWall pattern): the repo's own tree must pass its own first profile —
+  # the same loop a user runs, run on wardix itself. Runs on every push/PR,
+  # which covers every profile/rule change. Tool versions are pinned to the
+  # local toolchain (spikes/RESULTS.md §environment); the profile's controls
+  # use exactly trivy + semgrep + gitleaks, so only those are installed.
+  dogfood:
+    runs-on: ubuntu-latest
+    needs: check
+    env:
+      TRIVY_VERSION: 0.72.0
+      GITLEAKS_VERSION: 8.30.1
+      SEMGREP_VERSION: 1.190.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npm run build
+      - name: Install pinned scanner toolchain
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          curl -sSfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP/tools" trivy
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP/tools" gitleaks
+          chmod +x "$RUNNER_TEMP/tools/trivy" "$RUNNER_TEMP/tools/gitleaks"
+          echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
+      - name: Install semgrep into the repo .venv (runner layout)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check "semgrep==${SEMGREP_VERSION}"
+      - name: Dogfood — the repo passes its own profile
+        run: npm run eval

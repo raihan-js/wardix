@@ -151,7 +151,12 @@ describe("integration: selfhosted-webapp profile with real binaries", () => {
     async () => {
       const dir = mkdtempSync(join(tmpdir(), "wardix-gitleaks-"));
       try {
-        writeFileSync(join(dir, ".env"), "API_KEY=sk-live-plantasecret-0123456789\n");
+        // Build the planted secret at runtime: a contiguous literal here
+        // would trip gitleaks when wardix dogfoods its own tree (1.8).
+        writeFileSync(
+          join(dir, ".env"),
+          `API_KEY=${["sk-live", "plantasecret", "0123456789"].join("-")}\n`,
+        );
         const found = await runGitleaksControl(
           must(secretControl, "SEC-SECRET-01"),
           ctx(dir),

@@ -147,6 +147,20 @@ export const VerdictConfigSchema = z.object({
   confidence_thresholds: z.record(z.string(), z.number()).optional(),
 });
 
+export const ScanConfigSchema = z.object({
+  /**
+   * Paths excluded from every path-based check (task 1.8 dogfood): a finding
+   * whose file lives under one of these paths is dropped before the
+   * two-pass reconciliation — uniformly, for every tool, at the engine level.
+   * Entries match a whole path segment at any depth ("fixtures" excludes
+   * fixtures/ and packages/core/test/fixtures/) or a path prefix
+   * ("packages/core/test" excludes that subtree). Findings without a file
+   * location are never excluded. Test data (fixtures, planted secrets) is
+   * the common use case; the profile owner edits this data to tune.
+   */
+  exclude: z.array(z.string().min(1)).optional(),
+});
+
 export const ProfileSchema = z
   .object({
     profile: z.string().regex(PROFILE_ID_PATTERN, "profile id must be a slug, e.g. selfhosted-web"),
@@ -154,6 +168,7 @@ export const ProfileSchema = z
     app_type: z.string().min(1),
     controls: z.array(ControlSchema).min(1),
     verdict: VerdictConfigSchema.optional(),
+    scan: ScanConfigSchema.optional(),
   })
   .superRefine((profile, ctx) => {
     const seen = new Set<string>();

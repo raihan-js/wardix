@@ -17,6 +17,7 @@
 import type { Profile } from "../profile/schema";
 import type { Finding } from "../types";
 import { runDnsControl } from "./dns";
+import { pathIsExcluded } from "./exclude";
 import { runGitleaksControl } from "./gitleaks";
 import { runOsvControl } from "./osv";
 import { runSemgrepGroup } from "./semgrep";
@@ -46,8 +47,12 @@ export async function runProfile(
 ): Promise<ScanReport> {
   const exec = opts.executor ?? defaultExecutor;
   const start = Date.now();
-  const pass1 = await executePlan(profile, ctx, exec);
-  const pass2 = await executePlan(profile, ctx, exec);
+  // scan.exclude (profile data, task 1.8) is applied to BOTH passes before
+  // reconciliation, so the two passes stay fingerprint-comparable and the
+  // filter is uniform across every tool.
+  const exclude = profile.scan?.exclude ?? [];
+  const pass1 = applyExclusions(await executePlan(profile, ctx, exec), exclude);
+  const pass2 = applyExclusions(await executePlan(profile, ctx, exec), exclude);
   const results = reconcile(pass1, pass2);
   return {
     profile: profile.profile,
@@ -57,6 +62,30 @@ export async function runProfile(
     results,
     durationMs: Date.now() - start,
   };
+}
+
+/**
+ * Drop findings whose file lives under an excluded path (exclude.ts: whole
+ * segment at any depth, or prefix). Findings without a file location are
+ * kept — an unlocatable finding cannot honestly be attributed to an
+ * exclusion. A control whose findings were all dropped stays "ok" with an
+ * honest count in its detail.
+ */
+function applyExclusions(
+  results: readonly ControlRunResult[],
+  exclude: readonly string[],
+): ControlRunResult[] {
+  if (exclude.length === 0) return [...results];
+  return results.map((r) => {
+    const kept = r.findings.filter((f) => !f.file || !pathIsExcluded(f.file, exclude));
+    if (kept.length === r.findings.length) return r;
+    const dropped = r.findings.length - kept.length;
+    return {
+      ...r,
+      findings: kept,
+      detail: `${String(dropped)} finding(s) excluded by scan.exclude${r.detail ? `; ${r.detail}` : ""}`,
+    };
+  });
 }
 
 /** Run every control once, in a deterministic order. */
@@ -159,6 +188,7 @@ function reconcile(
 
 export type { DnsRuleKind } from "./dns";
 export { dnsArgv, dnsCheckPassed, isDnsRuleKind, parseDnsOutput, runDnsControl } from "./dns";
+export { normalizePath, pathIsExcluded } from "./exclude";
 export { parseGitleaksReport, runGitleaksControl } from "./gitleaks";
 export { bandFromCvss, runOsvControl } from "./osv";
 export { mapSemgrepSeverity, resolveSemgrepBinary, runSemgrepGroup } from "./semgrep";

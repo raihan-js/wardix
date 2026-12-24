@@ -11,6 +11,16 @@ profile: selfhosted-webapp
 version: 0.1
 app_type: "small self-hosted web app (Node/Django/WordPress)"
 
+# Task 1.8 dogfood: the repo's own tree ships intentionally-vulnerable test
+# data (fixtures/ — toy apps with planted CVEs, a non-pinned Dockerfile, an
+# eval() call, and canned secret-scan reports). Excluding it here keeps the
+# repo's own profile scan honest: every finding that remains is product code.
+# Entries match a whole path segment at any depth or a path prefix (see
+# packages/core/src/checks/exclude.ts). Tune by editing this data.
+scan:
+  exclude:
+    - fixtures
+
 controls:
   - id: SEC-DF-01
     layer: supply-chain

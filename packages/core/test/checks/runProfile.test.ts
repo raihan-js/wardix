@@ -195,3 +195,123 @@ describe("verifyAfterFix integration", () => {
     expect(verifyAfterFix(profile, "TOY-DF-02", fixed).verified).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// scan.exclude (task 1.8 dogfood): profile data drops findings whose file
+// lives under an excluded path — uniformly, on BOTH passes, before the
+// reconciliation, so fingerprints stay comparable.
+// ---------------------------------------------------------------------------
+
+/** Profile with scan.exclude plus one trivy-fs control (fake-executed). */
+function profileWithExclude() {
+  return parseProfileYaml(`
+profile: fake-exclude
+version: 0.1
+app_type: test
+scan:
+  exclude:
+    - fixtures
+controls:
+  - id: SEC-DEP-01
+    layer: supply-chain
+    requirement: required
+    statement: "Known CVEs triaged"
+    check:
+      tool: trivy
+      command: "trivy fs --format json <path>"
+      pass_criteria: "0 CVEs"
+    remediation:
+      what: "Fix."
+      why: "Because."
+      exact_fix: "DO-X"
+`);
+}
+
+/** Two vuln blocks: one under fixtures/ (excluded), one at the root (kept). */
+const mixedTreeTrivyFs = () =>
+  JSON.stringify({
+    Results: [
+      {
+        Target: "fixtures/dep-app/package-lock.json",
+        Vulnerabilities: [
+          {
+            VulnerabilityID: "CVE-EX-0001",
+            Title: "Fixture-only advisory",
+            PkgName: "fixture-dep",
+            InstalledVersion: "1.0.0",
+            FixedVersion: "1.0.1",
+            Severity: "HIGH",
+          },
+        ],
+      },
+      {
+        Target: "package-lock.json",
+        Vulnerabilities: [
+          {
+            VulnerabilityID: "CVE-EX-0002",
+            Title: "Product advisory",
+            PkgName: "product-dep",
+            InstalledVersion: "2.0.0",
+            FixedVersion: "2.0.1",
+            Severity: "HIGH",
+          },
+        ],
+      },
+      {
+        // No Target: an unlocatable finding must survive exclusion.
+        Vulnerabilities: [
+          {
+            VulnerabilityID: "CVE-EX-0003",
+            Title: "Unlocatable advisory",
+            PkgName: "mystery",
+            InstalledVersion: "0.1.0",
+            FixedVersion: "0.1.1",
+            Severity: "HIGH",
+          },
+        ],
+      },
+    ],
+  });
+
+describe("runProfile scan.exclude", () => {
+  it("drops excluded findings on both passes and keeps the rest confirmed", async () => {
+    const profile = profileWithExclude();
+    let calls = 0;
+    const exec: Executor = async (): Promise<ToolResult> => {
+      calls += 1;
+      return { exitCode: 0, stdout: mixedTreeTrivyFs(), stderr: "", durationMs: 1 };
+    };
+
+    const report = await runProfile(
+      profile,
+      { target: "/t", profileDir: "/p" },
+      { executor: exec },
+    );
+
+    expect(calls).toBe(2); // exclusion happens after each pass, not instead of one
+    const result = report.results.find((r) => r.controlId === "SEC-DEP-01");
+    const titles = result?.findings.map((f) => f.title);
+    expect(titles).toEqual(["CVE-EX-0002: Product advisory", "CVE-EX-0003: Unlocatable advisory"]);
+    expect(result?.findings.every((f) => f.status === "confirmed")).toBe(true);
+    expect(result?.status).toBe("ok");
+    expect(result?.detail).toContain("1 finding(s) excluded by scan.exclude");
+  });
+
+  it("is a no-op when the profile declares no exclude", async () => {
+    const profile = profileWithDepControl(); // no scan section
+    const exec: Executor = async () => ({
+      exitCode: 0,
+      stdout: mixedTreeTrivyFs(),
+      stderr: "",
+      durationMs: 1,
+    });
+    const report = await runProfile(
+      profile,
+      { target: "/t", profileDir: "/p" },
+      { executor: exec },
+    );
+    const result = report.results.find((r) => r.controlId === "SEC-DEP-01");
+    expect(result?.findings).toHaveLength(3);
+    expect(result?.detail).toBeUndefined();
+  });
+});
