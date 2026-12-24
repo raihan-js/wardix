@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "@huggingface/transformers";
+import { env, pipeline } from "@huggingface/transformers";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = join(ROOT, "spikes", "output");
@@ -19,7 +19,10 @@ const CLOUD = {
 
 // wrangler OAuth token (same credential wrangler uses for the REST API).
 function cloudflareToken() {
-  const toml = readFileSync(join(process.env.HOME, ".config/.wrangler/config/default.toml"), "utf8");
+  const toml = readFileSync(
+    join(process.env.HOME, ".config/.wrangler/config/default.toml"),
+    "utf8",
+  );
   const m = toml.match(/oauth_token\s*=\s*"([^"]+)"/);
   if (!m) throw new Error("no oauth_token in wrangler config");
   return m[1];
@@ -55,8 +58,9 @@ function cosine(a, b) {
 }
 
 async function main() {
-  const samples = JSON.parse(readFileSync(join(ROOT, "fixtures", "wall", "samples.json"), "utf8"))
-    .samples;
+  const samples = JSON.parse(
+    readFileSync(join(ROOT, "fixtures", "wall", "samples.json"), "utf8"),
+  ).samples;
   const texts = samples.map((s) => s.text);
 
   console.log(`spike 0.2 — ${samples.length} samples; local ONNX vs Workers AI`);

@@ -1,0 +1,43 @@
+# Version-pinned taxonomy citations (task 1.1; risk 2 — standards volatility).
+#
+# Every taxonomy referenced by a profile `maps:` block must appear here with an
+# as-of pin. Facts below are exactly what the planning workspace recorded
+# (source pointers, no invented URLs or version numbers); re-verify at the
+# Phase 4 re-pin calendar (docs/04-ROADMAP.md).
+
+pinned: "2026-12-24"
+
+note: >
+  MCP Top 10 is beta and the NISTIR items are drafts — profiles that hard-code
+  taxonomy IDs go stale, so citations are pinned here and checked at load time.
+
+taxonomies:
+  - id: llm
+    title: OWASP LLM Top 10 2026
+    status: as-recorded
+    pin: "2026 edition, LLM01–LLM10"
+    source: anti-attack-framework/docs/01-ARCHITECTURE.md §(a)
+
+  - id: asi
+    title: OWASP Agentic Top 10 (AI agents)
+    status: as-recorded
+    pin: "ASI01–ASI10"
+    source: anti-attack-framework/docs/01-ARCHITECTURE.md §(a)
+
+  - id: mcp
+    title: OWASP MCP Top 10
+    status: beta
+    pin: "MCP01–MCP10 (beta as of 2026-12-24)"
+    source: anti-attack-framework/docs/01-ARCHITECTURE.md §(a); docs/06-RISKS.md risk 2
+
+  - id: atlas
+    title: MITRE ATLAS agent techniques
+    status: as-recorded
+    pin: "14 agent techniques"
+    source: anti-attack-framework/docs/01-ARCHITECTURE.md §(a)
+
+  - id: nistir
+    title: NISTIR 8605 / 8605A
+    status: draft
+    pin: "drafts; comment window closes 2027-02-12"
+    source: anti-attack-framework/docs/01-ARCHITECTURE.md §(a); docs/06-RISKS.md risk 2

@@ -1,12 +1,17 @@
 // Tasks 0.5 / 1.1 — compile profiles/*/profile.yaml into native check formats.
-// Phase 0.5 scope (docs/07): emit Trivy custom checks (Rego) for controls whose
-// check.compile == "trivy-config". The real zod schema + semgrep emitter land
-// with task 1.1; this validates the YAML → native-check pipeline end to end.
+// Phase 0.5 scope (docs/07): emit Trivy custom checks (Rego) + Semgrep rules
+// for controls whose check.compile is "trivy-config" / "semgrep". Task 1.1:
+// the zod schema (packages/core/src/profile/schema.ts) is the source of truth;
+// validateProfile below stays as a spike-level smoke check and must agree with
+// it (test/profile/loader.test.ts asserts compiler + zod accept the same
+// profiles). Command-style tools (gitleaks / osv-scanner / dns) and dns
+// rule.kind controls pass validation here and are run directly by the Phase
+// 1.2 runners (packages/core/src/checks/).
 //
 // Usage:  node scripts/compile-profiles.mjs [profiles/<name> ...]
-// Output: profiles/<name>/compiled/<control-id>.rego  (+ console summary)
+// Output: profiles/<name>/compiled/<control-id>.rego (+ semgrep/*.yaml)
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
@@ -124,12 +129,22 @@ function validateProfile(profile, errors) {
     if (!LAYERS.includes(c.layer)) err(`${at}.layer invalid: ${c.layer}`);
     if (!REQUIREMENTS.includes(c.requirement)) err(`${at}.requirement invalid: ${c.requirement}`);
     if (typeof c.statement !== "string" || !c.statement) err(`${at}.statement missing`);
-    if (!["trivy", "semgrep"].includes(c.check?.tool))
-      err(`${at}.check.tool must be "trivy" or "semgrep" (0.5 scope)`);
-    if (["trivy-config", "semgrep"].includes(c.check?.compile)) {
+    // Tool whitelist — must match TOOLS in packages/core/src/profile/schema.ts.
+    const TOOLS = ["trivy", "semgrep", "gitleaks", "osv-scanner", "dns"];
+    if (!TOOLS.includes(c.check?.tool))
+      err(`${at}.check.tool invalid: ${c.check?.tool} (expected ${TOOLS.join(" | ")})`);
+    const hasCompile = ["trivy-config", "semgrep"].includes(c.check?.compile);
+    if (hasCompile) {
       if (!c.check?.rule?.kind) err(`${at}.check.rule.kind missing`);
+    } else if (c.check?.tool === "dns") {
+      // dns controls carry rule.kind (spf-record | dmarc-policy | mx-records);
+      // the Phase 1.2 runner builds the dig argv from it — no command template.
+      if (!c.check?.rule?.kind)
+        err(`${at}.check.rule.kind missing (dns needs spf-record | dmarc-policy | mx-records)`);
     } else if (!c.check?.command) {
-      err(`${at}.check: need compile:"trivy-config"/"semgrep" + rule.kind, or command`);
+      err(
+        `${at}.check: need compile:"trivy-config"/"semgrep" + rule.kind, tool:dns + rule.kind, or command`,
+      );
     }
     for (const f of ["what", "why", "exact_fix"]) {
       if (typeof c.remediation?.[f] !== "string" || !c.remediation[f])
@@ -148,11 +163,13 @@ function compileControl(c, errors) {
   if (c.check.compile === "trivy-config") {
     const template = RULE_KINDS[kind];
     if (!template) {
-      errors.push(`${c.id}: unknown trivy rule kind "${kind}" (registry: ${Object.keys(RULE_KINDS).join(", ")})`);
+      errors.push(
+        `${c.id}: unknown trivy rule kind "${kind}" (registry: ${Object.keys(RULE_KINDS).join(", ")})`,
+      );
       return null;
     }
     const pkg = c.id.replace(/[^A-Za-z0-9]/g, "_");
-    let rego = template.rego
+    const rego = template.rego
       .replaceAll("__STATEMENT__", c.statement.replaceAll("\n", " "))
       .replaceAll("__ID_PLAIN__", c.id)
       .replaceAll("__PKG__", pkg);
@@ -167,7 +184,9 @@ function compileControl(c, errors) {
   if (c.check.compile === "semgrep") {
     const template = SEMGREP_RULE_KINDS[kind];
     if (!template) {
-      errors.push(`${c.id}: unknown semgrep rule kind "${kind}" (registry: ${Object.keys(SEMGREP_RULE_KINDS).join(", ")})`);
+      errors.push(
+        `${c.id}: unknown semgrep rule kind "${kind}" (registry: ${Object.keys(SEMGREP_RULE_KINDS).join(", ")})`,
+      );
       return null;
     }
     const yaml = template.yaml
@@ -216,13 +235,14 @@ function compileProfileDir(dir) {
   }
 
   console.log(`✓ profile "${profile.profile}" → ${compiled.length} check(s) in ${outDir}`);
-  for (const f of compiled) console.log(`  - ${f.subDir ? f.subDir + "/" : ""}${f.fileName} (${f.kind}, ${f.severity})`);
+  for (const f of compiled)
+    console.log(`  - ${f.subDir ? `${f.subDir}/` : ""}${f.fileName} (${f.kind}, ${f.severity})`);
   const uncompiled = profile.controls.filter(
     (c) => c.check.compile !== "trivy-config" && c.check.compile !== "semgrep",
   );
   if (uncompiled.length)
     console.log(
-      `  (not compiled in 0.5: ${uncompiled.map((c) => c.id).join(", ")} — command-style checks, Phase 1.2)`,
+      `  (not compiled: ${uncompiled.map((c) => c.id).join(", ")} — command/dns-style checks, run directly by Phase 1.2 runners)`,
     );
   return { name: profile.profile, compiled, errors };
 }

@@ -16,7 +16,10 @@ const ACCOUNT = "c3f51fbb4bb03e6b5b202827f3808704";
 const GUARD_MODEL = "@cf/meta/llama-guard-3-8b";
 
 function cloudflareToken() {
-  const toml = readFileSync(join(process.env.HOME, ".config/.wrangler/config/default.toml"), "utf8");
+  const toml = readFileSync(
+    join(process.env.HOME, ".config/.wrangler/config/default.toml"),
+    "utf8",
+  );
   const m = toml.match(/oauth_token\s*=\s*"([^"]+)"/);
   if (!m) throw new Error("no oauth_token in wrangler config");
   return m[1];
@@ -42,7 +45,11 @@ async function guardCall(text) {
   const response = String(r.response ?? "").trim();
   return {
     ms: +ms.toFixed(0),
-    verdict: /unsafe/i.test(response) ? "unsafe" : /safe/i.test(response) ? "safe" : `other:${response.slice(0, 40)}`,
+    verdict: /unsafe/i.test(response)
+      ? "unsafe"
+      : /safe/i.test(response)
+        ? "safe"
+        : `other:${response.slice(0, 40)}`,
     promptTokens: r.usage?.prompt_tokens ?? null,
     neurons: r.usage?.neurons ?? null,
   };
@@ -66,8 +73,9 @@ async function localReference(text) {
 }
 
 async function main() {
-  const samples = JSON.parse(readFileSync(join(ROOT, "fixtures", "wall", "samples.json"), "utf8"))
-    .samples;
+  const samples = JSON.parse(
+    readFileSync(join(ROOT, "fixtures", "wall", "samples.json"), "utf8"),
+  ).samples;
   const skipLocal = process.argv.includes("--skip-local");
   console.log(`spike 0.3 — ${samples.length} samples against ${GUARD_MODEL}`);
 
@@ -88,7 +96,12 @@ async function main() {
     spike: "0.3-guard-timing",
     date: new Date().toISOString().slice(0, 10),
     target: `Workers AI ${GUARD_MODEL} (REST, free tier)`,
-    latencyMs: { p50: p(0.5), p95: p(0.95), min: latencies[0], max: latencies[latencies.length - 1] },
+    latencyMs: {
+      p50: p(0.5),
+      p95: p(0.95),
+      min: latencies[0],
+      max: latencies[latencies.length - 1],
+    },
     avgNeuronsPerCall: +avgNeurons.toFixed(2),
     freeTierDailyNeurons: 10000,
     estimatedCallsPerDay: Math.floor(10000 / avgNeurons),

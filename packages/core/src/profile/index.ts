@@ -1,13 +1,6 @@
-// Phase 1.1: YAML profile loader + zod validation against
-// profiles/schema/profile.schema.json (zod-generated, task 1.1).
-// Scaffold: interface + placeholder loader (docs/07 task 1.1).
+// Task 1.1 — profile schema, loader, and pinned taxonomy citations.
+// Criteria are data: profiles are YAML validated by zod, never hard-coded.
 
-export interface Profile {
-  id: string;
-  path: string;
-}
-
-export async function loadProfile(path: string): Promise<Profile> {
-  // TODO(1.1): read YAML, validate against the profile schema, return typed Profile.
-  return { id: path.split("/").pop() ?? path, path };
-}
+export * from "./citations";
+export * from "./loader";
+export * from "./schema";

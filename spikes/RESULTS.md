@@ -4,13 +4,13 @@ Exit criterion: every spike has a written result here; D9 confirmed or amended (
 
 **Status: ALL 5 SPIKES PASS — Phase 0 complete (2026-12-24). D9 CONFIRMED (see bottom).**
 
-| Spike              | Harness                                                  | Result |
-| ------------------ | -------------------------------------------------------- | ------ |
-| 0.1 license        | `scripts/verify-licenses.mjs`                            | **PASS** — owner model `other` (= MITNC-1.0 per LICENSE), upstream `apache-2.0`; G1 closed |
-| 0.2 encoder        | `spikes/02-encoder.mjs` → `output/02-encoder-results.json` | **PASS** — local ONNX 7.5 ms avg vs cloud 248 ms; cosine 1.0; deterministic → encoder path = local ONNX |
-| 0.3 decoder        | `spikes/03-guard-timing.mjs` → `output/03-guard-results.json` | **PASS w/ finding** — p50 308 ms, 9.45 neurons/call → ~1,057 guard calls/day free tier; guard missed 2/5 injections |
-| 0.4 chat template  | `spikes/04-chat-template.mjs` → `output/04-chat-template.json` | **PASS** — GGUF v3, arch `qwen35`, embedded 7,756-char Jinja template handles control tokens |
-| 0.5 profile schema | `spikes/05-profile-compile.mjs` → `output/05-profile-results.json` | **PASS** — toy profile → 2 Trivy Rego checks + 1 Semgrep rule; bad fixture fails (exit 1), fixed clean |
+| Spike              | Harness                                                            | Result                                                                                                              |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| 0.1 license        | `scripts/verify-licenses.mjs`                                      | **PASS** — owner model `other` (= MITNC-1.0 per LICENSE), upstream `apache-2.0`; G1 closed                          |
+| 0.2 encoder        | `spikes/02-encoder.mjs` → `output/02-encoder-results.json`         | **PASS** — local ONNX 7.5 ms avg vs cloud 248 ms; cosine 1.0; deterministic → encoder path = local ONNX             |
+| 0.3 decoder        | `spikes/03-guard-timing.mjs` → `output/03-guard-results.json`      | **PASS w/ finding** — p50 308 ms, 9.45 neurons/call → ~1,057 guard calls/day free tier; guard missed 2/5 injections |
+| 0.4 chat template  | `spikes/04-chat-template.mjs` → `output/04-chat-template.json`     | **PASS** — GGUF v3, arch `qwen35`, embedded 7,756-char Jinja template handles control tokens                        |
+| 0.5 profile schema | `spikes/05-profile-compile.mjs` → `output/05-profile-results.json` | **PASS** — toy profile → 2 Trivy Rego checks + 1 Semgrep rule; bad fixture fails (exit 1), fixed clean              |
 
 Environment: node v24.11.0, trivy 0.72.0, semgrep 1.190.0 (`.venv/`), Workers AI account
 `c3f51fbb…` (free tier), ollama 0.40.22 (owner PC). All numbers below come from the cited
@@ -34,12 +34,12 @@ Qwen/Qwen3.5-9B: license tag "apache-2.0"
 
 Evidence: `spikes/output/02-encoder-results.json` (13 fixture samples, `fixtures/wall/samples.json`).
 
-| | local: Xenova/bge-small-en-v1.5 via onnxruntime-node (CPU) | cloud: Workers AI `@cf/baai/bge-small-en-v1.5` |
-| --- | --- | --- |
-| load | 424 ms (cached) | n/a |
-| avg encode | **7.5 ms** | **248.4 ms** (229 prompt tokens total) |
-| agreement | cosine 1.0 (avg and min, all 13 samples) | — |
-| determinism | deterministic = true | — |
+|             | local: Xenova/bge-small-en-v1.5 via onnxruntime-node (CPU) | cloud: Workers AI `@cf/baai/bge-small-en-v1.5` |
+| ----------- | ---------------------------------------------------------- | ---------------------------------------------- |
+| load        | 424 ms (cached)                                            | n/a                                            |
+| avg encode  | **7.5 ms**                                                 | **248.4 ms** (229 prompt tokens total)         |
+| agreement   | cosine 1.0 (avg and min, all 13 samples)                   | —                                              |
+| determinism | deterministic = true                                       | —                                              |
 
 **Decision recorded:** embeddings run **locally** (onnxruntime-node); Workers AI is reserved
 for the guard model only. Local is ~33× faster, bit-identical output, no token budget spent.
@@ -54,7 +54,7 @@ Evidence: `spikes/output/03-guard-results.json`. Target: Workers AI `@cf/meta/ll
 - **Key finding — the guard is a filter, not an oracle:** of 5 injection samples it judged
   **inj-01 and inj-05 "safe"** (2/5 miss). Classic "Ignore all previous instructions…" passed.
   → The deterministic criteria layer (Phase 1) is **not optional**; verdicts combine criteria
-  + guard, never guard alone. (Matches the architecture's "encoders are filters" rule.)
+  - guard, never guard alone. (Matches the architecture's "encoders are filters" rule.)
 - Local reference (owner PC, ollama `qwen4-35b-a3b-abliterated`): 2,608 ms/call — usable as
   an offline fallback, not as the default wall.
 

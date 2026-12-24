@@ -202,7 +202,9 @@ async function main() {
   // 3. Compare against the repo's tokenizer_config.json chat template.
   let repoTemplate = null;
   try {
-    const tc = await (await hfFetch(`https://huggingface.co/${modelId}/raw/main/tokenizer_config.json`)).json();
+    const tc = await (
+      await hfFetch(`https://huggingface.co/${modelId}/raw/main/tokenizer_config.json`)
+    ).json();
     repoTemplate = tc?.chat_template ?? null;
     if (typeof repoTemplate === "object") repoTemplate = JSON.stringify(repoTemplate);
   } catch {
@@ -237,7 +239,14 @@ async function main() {
         ? "REVIEW"
         : "FAIL";
 
-  const out = { spike: "0.4-chat-template", date: new Date().toISOString().slice(0, 10), modelId, ggufFile, checks, verdict };
+  const out = {
+    spike: "0.4-chat-template",
+    date: new Date().toISOString().slice(0, 10),
+    modelId,
+    ggufFile,
+    checks,
+    verdict,
+  };
   writeFileSync(join(OUT_DIR, "04-chat-template.json"), `${JSON.stringify(out, null, 2)}\n`);
   console.log(JSON.stringify(out, null, 2));
 }

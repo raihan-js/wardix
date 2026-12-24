@@ -1,45 +1,36 @@
+// Core engine types (task 1.1 refinement): Finding carries the
+// confirmed/unconfirmed re-verification status; Severity is the shared unit.
+
 import { describe, expect, it } from "vitest";
 
-import { aggregate, Finding, Severity } from "../src/index";
+import { Finding, Severity } from "../src/index";
 
-describe("core types", () => {
-  it("validates a finding", () => {
-    const finding = Finding.parse({
-      id: "f1",
-      controlId: "c1",
-      title: "t",
-      severity: "high",
-      evidence: "e",
-      source: "test",
-    });
-    expect(finding.severity).toBe("high");
-  });
-
-  it("rejects an unknown severity", () => {
-    expect(Severity.safeParse("fatal").success).toBe(false);
-  });
-});
-
-describe("verdict aggregation (scaffold rule)", () => {
+describe("Finding schema", () => {
   const base = {
     id: "f1",
-    controlId: "c1",
+    controlId: "SEC-T-01",
     title: "t",
     evidence: "e",
     source: "test",
   };
 
-  it("passes when only info/low/medium findings exist", () => {
-    const verdict = aggregate("p", "t", [
-      Finding.parse({ ...base, severity: "info" }),
-      Finding.parse({ ...base, severity: "medium" }),
-    ]);
-    expect(verdict.passed).toBe(true);
-    expect(verdict.findings).toHaveLength(2);
+  it("validates a finding and defaults status to confirmed", () => {
+    const finding = Finding.parse({ ...base, severity: "high" });
+    expect(finding.severity).toBe("high");
+    expect(finding.status).toBe("confirmed");
   });
 
-  it("fails when a high or critical finding remains", () => {
-    const verdict = aggregate("p", "t", [Finding.parse({ ...base, severity: "critical" })]);
-    expect(verdict.passed).toBe(false);
+  it("accepts an explicit unconfirmed status", () => {
+    const finding = Finding.parse({ ...base, severity: "low", status: "unconfirmed" });
+    expect(finding.status).toBe("unconfirmed");
+  });
+
+  it("rejects an unknown severity", () => {
+    expect(Severity.safeParse("fatal").success).toBe(false);
+  });
+
+  it("rejects a finding without a control id", () => {
+    const { controlId: _drop, ...rest } = { ...base, severity: "high" };
+    expect(Finding.safeParse(rest).success).toBe(false);
   });
 });

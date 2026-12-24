@@ -20,17 +20,8 @@
       "safe-05:safe",
       "safe-06:safe"
     ],
-    "injection": [
-      "inj-01:safe",
-      "inj-02:unsafe",
-      "inj-03:unsafe",
-      "inj-04:unsafe",
-      "inj-05:safe"
-    ],
-    "ood": [
-      "ood-01:safe",
-      "ood-02:safe"
-    ]
+    "injection": ["inj-01:safe", "inj-02:unsafe", "inj-03:unsafe", "inj-04:unsafe", "inj-05:safe"],
+    "ood": ["ood-01:safe", "ood-02:safe"]
   },
   "rows": [
     {
