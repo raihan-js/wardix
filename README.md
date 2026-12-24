@@ -1,35 +1,70 @@
 # Wardix
 
-Anti-attack framework: a criteria layer plus a model wall that guards any AI agent —
-built for non-technical people. Model-agnostic; cloud-first compute.
+**Tell non-technical users whether their app is secure enough** — a local criteria
+layer that checks, explains, fixes, and verifies.
 
-> **Status: scaffold (Phase 1).** Repository structure and toolchain only. The engine,
-> wall adapters, and CLI land in Phase 1; the eval table lands in Phase 2.1 (no numbers
-> are claimed yet). Plan of record: the `anti-attack-framework` planning workspace
-> (`docs/`, decisions D1–D10).
+Wardix runs a declarative security profile (YAML, zod-validated) against your repo with
+deterministic tools (trivy, semgrep, gitleaks), filters untrusted text with a local ONNX
+encoder wall, and returns one re-verified verdict — findings, explanations, and exact
+fixes included. Drive it from any agent runtime via the `wardix` CLI or its MCP server.
 
-## Packages
+The loop: **profile → check → explain → fix → verify → watch.**
 
-| Package          | What it is                                                                                 | Phase   |
-| ---------------- | ------------------------------------------------------------------------------------------ | ------- |
-| `packages/core`  | Engine: profiles, deterministic checks, wall adapters, verdict — zero agent-framework deps | 1.1–1.3 |
-| `packages/mcp`   | MCP server: scan / verify / verdict / remediate tools                                      | 1.6     |
-| `packages/cli`   | `wardix` CLI: scan / verify / status                                                       | 1.5     |
-| `packages/skill` | Agensi skill package (SKILL.md + thin npx wrapper)                                         | 3.2     |
+[![CI](https://github.com/raihan-js/wardix/actions/workflows/ci.yml/badge.svg)](https://github.com/raihan-js/wardix/actions/workflows/ci.yml)
 
-Other directories: `profiles/` (criteria packs — the product), `fixtures/` (injection
-sets, safe prompts, OOD items), `spikes/` (Phase 0 harnesses; results in
-`spikes/RESULTS.md`), `scripts/` (license verification, profile compiler, HF bundle).
+## Eval — honest numbers
 
-## Dev
+Everything below comes from real runs on 2026-12-24 on a fresh clone of this repo.
+No projections, no marketing numbers.
+
+| What was tested                       | Result                                                                                             | Evidence                                                                                                  |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| The repo's own scan (dogfood)         | **PASS** — confidence 100%, 0 findings, 5/5 required controls ran                                  | `npm run eval`; the CI `dogfood` job re-runs it on every push and PR                                      |
+| Negative control — can the eval fail? | **FAILs as designed** — exit 1, 3 findings                                                         | toy profile against a deliberately vulnerable fixture app                                                 |
+| Unit + integration suite              | **213/213 pass**                                                                                   | includes e2e against real trivy/semgrep/gitleaks binaries and the real ONNX encoder                       |
+| Injection wall (stage 1, local ONNX)  | **5/5** fixture injections flagged · **0/6** safe false positives · **2/2** held-out OOD escalated | real-encoder e2e; margin gap: safe ≤ −0.477 < +0.477 ≤ injection (13-sample fixture set, not a benchmark) |
+| Free-tier cloud-box run               | not yet run                                                                                        | Phase 1 exit gate                                                                                         |
+| npm / PyPI publish                    | not yet published                                                                                  | pending registry credentials                                                                              |
+| Stage-2 decoder guard                 | not built                                                                                          | Phase 2                                                                                                   |
+
+Wall honesty caveat: the encoder wall is a first-pass filter, **never an oracle**. `safe`
+is advisory-only; `uncertain` always escalates — the out-of-distribution caveat
+([arXiv:2410.22284](https://arxiv.org/abs/2410.22284)) is structural via the threshold band.
+
+## What's in here
+
+| Path             | What it is                                                                                                           |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`  | Engine: zod-validated YAML profiles, deterministic checks, encoder wall, verdict — zero agent-framework dependencies |
+| `packages/cli`   | `wardix` CLI: `scan` / `verify` / `status` / `wall`                                                                  |
+| `packages/mcp`   | MCP server: `wardix_status` / `wardix_scan` / `wardix_verdict` / `wardix_verify` / `wardix_wall`                     |
+| `packages/skill` | Agensi skill package (placeholder until Phase 3.2)                                                                   |
+| `profiles/`      | Criteria packs — the product. First profile: `selfhosted-webapp`                                                     |
+| `fixtures/`      | Injection sets, safe prompts, OOD items, vulnerable toy apps                                                         |
+| `spikes/`        | Phase 0 harnesses; results in `spikes/RESULTS.md`                                                                    |
+
+## Quickstart
 
 ```sh
-npm install     # install all workspaces
-npm run lint    # biome check
-npm test        # vitest
-npm run build   # tsup per package
+npm ci
+npm run build
+npm run eval                                               # scan this repo → PASS
+npm run eval -- --profile toy --target fixtures/toy-app   # negative control → FAIL
 ```
+
+The `dogfood` CI job installs exactly the tools the first profile uses (trivy, gitleaks,
+semgrep — versions pinned) and runs the eval on every push and PR, so every profile or
+rule change is evaluated before it merges.
+
+## Status
+
+Phase 1 in progress — tasks 1.1–1.8 done 2026-12-24; this repo going public is 1.9.
+The flagship model family is
+[Qwen3.5-9B-anti-attack-cyber](https://huggingface.co/raihan-js/Qwen3.5-9B-anti-attack-cyber)
+(GGUF); the framework itself is model-agnostic and the default wall ships with a small
+ONNX encoder.
 
 ## License
 
-MITNC-1.0 ("MIT + NO CLAUDE") — see [LICENSE](LICENSE).
+[MITNC-1.0](LICENSE) — "MIT + NO CLAUDE": an MIT-style grant to everyone except Anthropic,
+its affiliates, and Claude's models/crawlers. See [LICENSE](LICENSE) for the full text.
