@@ -16,8 +16,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      # Build before test: the CLI/MCP tests import @wardix/core from its
+      # pre-built dist (package.json "exports" points there); a fresh CI
+      # checkout has no dist until build runs.
       - run: npm run build
+      - run: npm test
 
   # Dogfood eval (roadmap task 1.8; docs/03 §"CI eval check", phantomwall/
   # AgentWall pattern): the repo's own tree must pass its own first profile —
