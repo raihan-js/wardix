@@ -63,6 +63,12 @@ export interface FindProfileOptions {
   startDir?: string;
   /** Extra profiles/ roots to try before the walk-up (e.g. $WARDIX_PROFILES). */
   profilesRoot?: string;
+  /**
+   * Built-in profiles shipped inside the wrapper package (npm-installed CLI /
+   * MCP). Checked LAST — a project's own profiles/ always wins. Wrappers pass
+   * their bundled profiles/ root here (scripts/bundle-profiles.mjs).
+   */
+  bundledProfilesRoot?: string;
 }
 
 /**
@@ -72,7 +78,9 @@ export interface FindProfileOptions {
  *   1. an absolute/relative path that IS a profile directory (contains profile.yaml),
  *   2. opts.profilesRoot/<id>,
  *   3. walking up from startDir (default cwd), checking <dir>/profiles/<id> at
- *      every level — so `wardix scan` works from anywhere inside the repo.
+ *      every level — so `wardix scan` works from anywhere inside the repo,
+ *   4. opts.bundledProfilesRoot/<id> — the wrapper package's built-in profiles,
+ *      the last resort for npm-installed CLIs/MCPs outside any repo.
  *
  * Returns the profile directory; throws a descriptive error listing what was
  * tried when nothing matches.
@@ -103,6 +111,13 @@ export function findProfileDir(id: string, opts: FindProfileOptions = {}): strin
     const parent = dirname(dir);
     if (parent === dir) break;
     dir = parent;
+  }
+
+  // 4. Built-in profiles shipped with the wrapper package (last resort).
+  if (opts.bundledProfilesRoot) {
+    const candidate = join(resolve(opts.bundledProfilesRoot), id);
+    tried.push(candidate);
+    if (existsSync(join(candidate, "profile.yaml"))) return candidate;
   }
 
   throw new Error(

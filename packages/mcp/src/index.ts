@@ -16,7 +16,8 @@
 // surface is unit-testable without scanner binaries (see test/mcp.test.ts,
 // which drives a real Client ↔ server round trip over InMemoryTransport).
 
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -45,6 +46,11 @@ import {
   verifyAfterFix,
   WALL_LABELS,
 } from "@wardix/core";
+
+// Built-in profiles bundled with this package (scripts/bundle-profiles.mjs
+// copies the repo's profiles/ here at prepack time). Last resort for
+// npm-installed MCP servers outside any repo — a project's own profiles/ wins.
+const BUNDLED_PROFILES = join(dirname(fileURLToPath(import.meta.url)), "..", "profiles");
 
 const SERVER_INFO = { name: "wardix-mcp", version: VERSION } as const;
 
@@ -208,6 +214,7 @@ function resolveProfile(
   const explicitDir = typeof input.profileDir === "string" ? input.profileDir : undefined;
   const profileDir = deps.findProfileDir(profileId, {
     profilesRoot: explicitDir ?? process.env.WARDIX_PROFILES,
+    bundledProfilesRoot: BUNDLED_PROFILES,
   });
   return deps.loadProfile(profileDir);
 }
@@ -289,7 +296,8 @@ export function buildServer(deps: McpDeps = realDeps): Server {
           const profilesRoot =
             (typeof args.profileDir === "string" ? args.profileDir : undefined) ??
             process.env.WARDIX_PROFILES ??
-            deps.findProfilesRoot(process.cwd());
+            deps.findProfilesRoot(process.cwd()) ??
+            (existsSync(BUNDLED_PROFILES) ? BUNDLED_PROFILES : null);
           const profiles = profilesRoot ? deps.listProfiles(profilesRoot) : [];
           return textResult(
             {

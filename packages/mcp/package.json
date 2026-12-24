@@ -4,6 +4,14 @@
   "description": "MCP server exposing wardix scan / verify / verdict / remediate tools to any agent runtime.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raihan-js/wardix.git",
+    "directory": "packages/mcp"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
@@ -16,11 +24,13 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "profiles"
   ],
   "scripts": {
     "build": "tsup && tsc -p tsconfig.build.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepack": "node ../../scripts/bundle-profiles.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

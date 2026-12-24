@@ -4,16 +4,26 @@
   "description": "Wardix CLI: scan / verify / status for the anti-attack framework.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raihan-js/wardix.git",
+    "directory": "packages/cli"
+  },
   "main": "./dist/index.js",
   "bin": {
     "wardix": "./dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "profiles"
   ],
   "scripts": {
     "build": "tsup",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepack": "node ../../scripts/bundle-profiles.mjs"
   },
   "dependencies": {
     "@wardix/core": "*"

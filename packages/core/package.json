@@ -4,6 +4,14 @@
   "description": "Wardix engine: profile loading, deterministic checks, wall provider adapters, verdict aggregation. Pure logic — no agent-framework dependencies.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raihan-js/wardix.git",
+    "directory": "packages/core"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

@@ -5,7 +5,8 @@
 // same profiles (scripts/compile-profiles.mjs exits 0 for both).
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -129,6 +130,61 @@ describe("findProfileDir", () => {
     expect(() => findProfileDir(join(REPO_ROOT, "fixtures", "toy-app"))).toThrow(
       /no profile\.yaml/,
     );
+  });
+
+  // Packaging: npm-installed CLIs/MCPs ship bundled profiles (prepack copy of
+  // the repo profiles/). They are the LAST resort — never ahead of the
+  // user's own profiles/ walk-up.
+  describe("bundledProfilesRoot fallback", () => {
+    function fakeBundledRoot(): string {
+      const root = mkdtempSync(join(tmpdir(), "wardix-bundled-"));
+      mkdirSync(join(root, "bundled-only"), { recursive: true });
+      writeFileSync(join(root, "bundled-only", "profile.yaml"), "profile: bundled-only\n");
+      // A "toy" too, so the precedence test can tell the two apart.
+      mkdirSync(join(root, "toy"), { recursive: true });
+      writeFileSync(join(root, "toy", "profile.yaml"), "profile: toy\n");
+      return root;
+    }
+
+    it("resolves from the bundled root when the walk-up finds nothing", () => {
+      const root = fakeBundledRoot();
+      const outside = mkdtempSync(join(tmpdir(), "wardix-outside-"));
+      const dir = findProfileDir("bundled-only", {
+        startDir: outside,
+        bundledProfilesRoot: root,
+      });
+      expect(dir).toBe(join(root, "bundled-only"));
+    });
+
+    it("prefers the project walk-up over the bundled root", () => {
+      const root = fakeBundledRoot();
+      // Walk-up from inside the repo finds the real toy profile first.
+      const dir = findProfileDir("toy", {
+        startDir: join(REPO_ROOT, "packages", "core"),
+        bundledProfilesRoot: root,
+      });
+      expect(dir).toBe(TOY_PROFILE_DIR);
+    });
+
+    it("prefers an explicit profilesRoot over both", () => {
+      const root = fakeBundledRoot();
+      const dir = findProfileDir("selfhosted-webapp", {
+        startDir: mkdtempSync(join(tmpdir(), "wardix-outside-")),
+        profilesRoot: PROFILES,
+        bundledProfilesRoot: root,
+      });
+      expect(dir).toBe(SELFWEB_PROFILE_DIR);
+    });
+
+    it("lists the bundled candidate in the not-found error", () => {
+      const root = fakeBundledRoot();
+      expect(() =>
+        findProfileDir("no-such-profile", {
+          startDir: mkdtempSync(join(tmpdir(), "wardix-outside-")),
+          bundledProfilesRoot: root,
+        }),
+      ).toThrow(/no-such-profile[\s\S]*WARDIX_PROFILES/);
+    });
   });
 });
 

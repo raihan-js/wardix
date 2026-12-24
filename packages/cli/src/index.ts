@@ -11,7 +11,8 @@
 //   1  scan FAIL or an unverified control remains
 //   2  usage error, profile not found, or a required tool is missing
 
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -34,6 +35,11 @@ import {
   WALL_LABELS,
   type WallClassification,
 } from "@wardix/core";
+
+// Built-in profiles bundled with this package (scripts/bundle-profiles.mjs
+// copies the repo's profiles/ here at prepack time). Last resort for
+// npm-installed CLIs outside any repo — a project's own profiles/ wins.
+const BUNDLED_PROFILES = join(dirname(fileURLToPath(import.meta.url)), "..", "profiles");
 
 // ---------------------------------------------------------------------------
 // Argument parsing
@@ -420,7 +426,10 @@ function buildContext(args: ParsedArgs, profileDir: string, target: string): Sca
 
 async function cmdStatus(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
   const profilesRoot =
-    args.profileDir ?? process.env.WARDIX_PROFILES ?? deps.findProfilesRoot(process.cwd());
+    args.profileDir ??
+    process.env.WARDIX_PROFILES ??
+    deps.findProfilesRoot(process.cwd()) ??
+    (existsSync(BUNDLED_PROFILES) ? BUNDLED_PROFILES : null);
   const toolchain = deps.detectToolchain(args.repoRoot ? { repoRoot: args.repoRoot } : {});
   const profiles = profilesRoot ? deps.listProfiles(profilesRoot) : [];
   io.stdout(renderStatus(toolchain, profiles, { json: args.json }));
@@ -436,6 +445,7 @@ async function cmdScan(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
   const profileDir = deps.findProfileDir(profileId, {
     startDir: process.cwd(),
     profilesRoot: args.profileDir ?? process.env.WARDIX_PROFILES,
+    bundledProfilesRoot: BUNDLED_PROFILES,
   });
   const { profile } = deps.loadProfile(profileDir);
   const ctx = buildContext(args, profileDir, target);
@@ -455,6 +465,7 @@ async function cmdVerify(deps: Deps, args: ParsedArgs, io: Io): Promise<number> 
   const profileDir = deps.findProfileDir(profileId, {
     startDir: process.cwd(),
     profilesRoot: args.profileDir ?? process.env.WARDIX_PROFILES,
+    bundledProfilesRoot: BUNDLED_PROFILES,
   });
   const { profile } = deps.loadProfile(profileDir);
   const ctx = buildContext(args, profileDir, target);

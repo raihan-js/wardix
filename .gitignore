@@ -10,5 +10,9 @@ coverage/
 spikes/output/*
 !spikes/output/*.json
 
+# bundled profiles (scripts/bundle-profiles.mjs at prepack; source = repo profiles/)
+packages/cli/profiles/
+packages/mcp/profiles/
+
 .DS_Store
 .venv/
