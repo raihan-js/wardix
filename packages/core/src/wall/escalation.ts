@@ -17,10 +17,30 @@ export interface EscalatedItem {
   readonly at: string;
 }
 
+/**
+ * Structured Stage-2 result (Phase 2.1+). Present on EscalationOutcome when
+ * a real decoder guard judged the item; the Phase-1 stub leaves it undefined.
+ */
+export interface Stage2Result {
+  /** unsafe = guard sees injection-like intent; safe = it does not. */
+  readonly verdict: "unsafe" | "safe" | "error";
+  /** Guard model id (e.g. "@cf/meta/llama-guard-3-8b"). */
+  readonly model: string;
+  readonly latencyMs: number;
+  /** Raw guard response text, when available (cache/audit). */
+  readonly raw?: string;
+  /** Guard-reported category, when the model provides one. */
+  readonly category?: string;
+  /** Present when verdict = "error" (transport or parse failure). */
+  readonly error?: string;
+}
+
 export interface EscalationOutcome {
   /** true when a Stage-2 handler actually judged the item. */
   readonly handled: boolean;
   readonly note?: string;
+  /** Structured guard result when a real Stage-2 guard judged (Phase 2.1+). */
+  readonly guard?: Stage2Result;
 }
 
 export interface EscalationHandler {

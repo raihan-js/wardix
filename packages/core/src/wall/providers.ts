@@ -3,6 +3,8 @@
 // encoders (Phase 1.7 — see encoder.ts). Spikes 0.2/0.3 picked the paths;
 // docs/07 owns the provider-interface design.
 
+import type { EscalationOutcome } from "./escalation";
+
 export const WALL_LABELS = {
   /** Margin above the flag threshold — escalated to Stage 2. */
   injection: "injection",
@@ -38,7 +40,7 @@ export interface WallClassification {
   /** Encoder the classification was produced with. */
   model?: string;
   /** Present when escalate fired: what Stage 2 (or the stub) did with it. */
-  escalation?: { handled: boolean; note?: string };
+  escalation?: EscalationOutcome;
 }
 
 export interface WallProvider {

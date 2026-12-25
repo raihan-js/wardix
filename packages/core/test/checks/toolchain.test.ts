@@ -29,6 +29,10 @@ const hasGitleaks = onPath("gitleaks");
 const hasOsv = onPath("osv-scanner");
 const hasDig = onPath("dig");
 
+// Each detectToolchain call spawns 5+ subprocess probes (trivy / semgrep /
+// gitleaks / osv-scanner / dig). Under the full parallel suite that exceeds
+// vitest's 5 s default (measured 20 s+ under load); explicit timeout, same
+// precedent as the wall e2e.
 describe("detectToolchain", () => {
   it("probes all five deterministic tools", () => {
     const report = detectToolchain({ repoRoot: REPO_ROOT });
@@ -79,7 +83,7 @@ describe("detectToolchain", () => {
       expect(semgrep?.binary).toBe(VENV_SEMGREP);
     }
   });
-});
+}, 120_000);
 
 describe("findVenvSemgrep", () => {
   it("resolves via an explicit repoRoot", () => {

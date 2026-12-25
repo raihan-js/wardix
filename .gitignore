@@ -10,6 +10,9 @@ coverage/
 spikes/output/*
 !spikes/output/*.json
 
+# eval harness (2.1): guard responses are disposable cache; result JSONs commit
+evals/output/guard-cache/
+
 # bundled profiles (scripts/bundle-profiles.mjs at prepack; source = repo profiles/)
 packages/cli/profiles/
 packages/mcp/profiles/

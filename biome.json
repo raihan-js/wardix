@@ -1,7 +1,15 @@
 {
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/node_modules", "!**/dist", "!**/coverage", "!**/.venv", "!**/fixtures"]
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/coverage",
+      "!**/.venv",
+      "!**/fixtures",
+      "!**/evals/output"
+    ]
   },
   "formatter": {
     "enabled": true,
