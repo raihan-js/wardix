@@ -100,7 +100,10 @@ export async function createLocalOnnxClassifier(
   try {
     tf = await import("@huggingface/transformers");
     if (cacheDir) tf.env.cacheDir = cacheDir;
-    tokenizer = await tf.AutoTokenizer.from_pretrained(model, { dtype: "fp32" });
+    // dtype is a model-graph option (ModelSpecificPretrainedOptions); the
+    // tokenizer's PretrainedOptions does not carry it — passing it is a TS
+    // error and a runtime no-op.
+    tokenizer = await tf.AutoTokenizer.from_pretrained(model);
     net = await tf.AutoModelForSequenceClassification.from_pretrained(model, {
       dtype: "fp32",
     });
