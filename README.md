@@ -56,13 +56,21 @@ The `dogfood` CI job installs exactly the tools the first profile uses (trivy, g
 semgrep — versions pinned) and runs the eval on every push and PR, so every profile or
 rule change is evaluated before it merges.
 
+## Models
+
+The default wall's Stage-1 injection filter ships as a public bundle:
+[raihan-js/wardix-injection-filter](https://huggingface.co/raihan-js/wardix-injection-filter)
+(safetensors + fp32/int8 ONNX + the honest 786-item eval) with a
+[live in-browser demo](https://huggingface.co/spaces/raihan-js/wardix-injection-filter-demo).
+The flagship explainer model family is
+[Qwen3.5-9B-anti-attack-cyber](https://huggingface.co/raihan-js/Qwen3.5-9B-anti-attack-cyber)
+(GGUF); the framework itself is model-agnostic.
+
 ## Status
 
-Phase 1 in progress — tasks 1.1–1.8 done 2026-12-24; this repo going public is 1.9.
-The flagship model family is
-[Qwen3.5-9B-anti-attack-cyber](https://huggingface.co/raihan-js/Qwen3.5-9B-anti-attack-cyber)
-(GGUF); the framework itself is model-agnostic and the default wall ships with a small
-ONNX encoder.
+Phase 2 in progress — the system eval harness and the Stage-1 classifier wall
+are published (see `evals/output/comparison-2.2.md`); the guard prompt
+(injection-framed, threshold-tuned) is the current work target.
 
 ## License
 
