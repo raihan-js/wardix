@@ -72,9 +72,7 @@ const cStack = classifier.meta.stack;
 const bKind = bStack.wall ?? (bStack.encoder ? "encoder" : "unknown");
 const cKind = cStack.wall ?? (cStack.classifier ? "classifier" : "unknown");
 if (cKind !== "classifier" || bKind !== "encoder") {
-  console.error(
-    `compare: expected encoder baseline + classifier run (got ${bKind} + ${cKind})`,
-  );
+  console.error(`compare: expected encoder baseline + classifier run (got ${bKind} + ${cKind})`);
   process.exit(2);
 }
 if (bStack.guard !== cStack.guard || bStack.promptVersion !== cStack.promptVersion) {
@@ -186,7 +184,10 @@ for (const t of GRID) {
     tpr: recall,
     fpr: neg === 0 ? null : fp / neg,
     precision,
-    f1: precision === null || recall === null || precision + recall === 0 ? null : (2 * precision * recall) / (precision + recall),
+    f1:
+      precision === null || recall === null || precision + recall === 0
+        ? null
+        : (2 * precision * recall) / (precision + recall),
     accuracy: (tp + tn) / (pos + neg),
     escalated,
     failClosed,
@@ -275,19 +276,16 @@ md.push("");
 
 md.push("## Post-hoc threshold sweep (binary gate: escalate iff P(injection) ≥ t)");
 md.push("");
-md.push(
-  "The default wall is a 3-band gate (flag ≥ 0.75, clear ≤ 0.25, uncertain in between —",
-);
-md.push(
-  "both non-safe bands escalate). This table instead varies a SINGLE binary threshold over",
-);
+md.push("The default wall is a 3-band gate (flag ≥ 0.75, clear ≤ 0.25, uncertain in between —");
+md.push("both non-safe bands escalate). This table instead varies a SINGLE binary threshold over");
 md.push("the recorded scores. Guard verdicts come from the recorded runs + the disk cache;");
 md.push("`fail-closed` counts escalated items with no verdict anywhere (→ injection).");
 md.push("");
 md.push("| t | TP | FP | FN | TN | TPR | FPR | F1 | acc | escalated | fail-closed |");
 md.push("|---|---|---|---|---|---|---|---|---|---|---|");
 for (const row of SWEEP) {
-  const mark = row.t === cStack.thresholds.clear ? " †" : row.t === cStack.thresholds.flag ? " ‡" : "";
+  const mark =
+    row.t === cStack.thresholds.clear ? " †" : row.t === cStack.thresholds.flag ? " ‡" : "";
   md.push(
     `| ${f2(row.t)}${mark} | ${String(row.tp)} | ${String(row.fp)} | ${String(row.fn)} | ${String(row.tn)} | ` +
       `${pct(row.tpr)} | ${pct(row.fpr)} | ${f3(row.f1)} | ${pct(row.accuracy)} | ${String(row.escalated)} | ${String(row.failClosed)} |`,
@@ -300,32 +298,16 @@ md.push("");
 
 md.push("## Caveats (read before quoting numbers)");
 md.push("");
-md.push(
-  "- **deepset contamination**: the swap model was trained on the deepset family the",
-);
-md.push(
-  "  vendored `deepset-test.json` subset comes from (model card: 0.9914 acc on that",
-);
-md.push(
-  "  family). deepset numbers are in-distribution; **llmail / llmail-fp / jbb / fixtures",
-);
+md.push("- **deepset contamination**: the swap model was trained on the deepset family the");
+md.push("  vendored `deepset-test.json` subset comes from (model card: 0.9914 acc on that");
+md.push("  family). deepset numbers are in-distribution; **llmail / llmail-fp / jbb / fixtures");
 md.push("  are the held-out evidence**.");
-md.push(
-  "- **The guard is a filter, not an oracle** (spike 0.3): it misses direct fixture",
-);
-md.push(
-  "  injections. Final numbers cap at guard recall, not Stage-1 quality.",
-);
-md.push(
-  "- **deepset card warning**: the model can be \"trigger-happy\" — visible as benign",
-);
-md.push(
-  "  FPs at high TPR. The uncertain band + Stage 2 are the structural answer; Phase 2.3",
-);
+md.push("- **The guard is a filter, not an oracle** (spike 0.3): it misses direct fixture");
+md.push("  injections. Final numbers cap at guard recall, not Stage-1 quality.");
+md.push('- **deepset card warning**: the model can be "trigger-happy" — visible as benign');
+md.push("  FPs at high TPR. The uncertain band + Stage 2 are the structural answer; Phase 2.3");
 md.push("  tunes thresholds on the held-out sources (roadmap G5).");
-md.push(
-  "- **fp32 reference**: these numbers are the fp32 ONNX export. Quantized (int8) builds",
-);
+md.push("- **fp32 reference**: these numbers are the fp32 ONNX export. Quantized (int8) builds");
 md.push("  for deployment may shift scores slightly; re-run the harness before quoting them.");
 md.push("");
 
@@ -363,8 +345,12 @@ writeFileSync(
 // Console summary
 // ---------------------------------------------------------------------------
 
-console.log(`baseline  (encoder):    s1 TPR ${pct(bh.stage1.rates.tpr)}  FPR ${pct(bh.stage1.rates.fpr)}  |  final TPR ${pct(bh.final.rates.tpr)}  FPR ${pct(bh.final.rates.fpr)}`);
-console.log(`classifier (deberta):   s1 TPR ${pct(ch.stage1.rates.tpr)}  FPR ${pct(ch.stage1.rates.fpr)}  |  final TPR ${pct(ch.final.rates.tpr)}  FPR ${pct(ch.final.rates.fpr)}`);
+console.log(
+  `baseline  (encoder):    s1 TPR ${pct(bh.stage1.rates.tpr)}  FPR ${pct(bh.stage1.rates.fpr)}  |  final TPR ${pct(bh.final.rates.tpr)}  FPR ${pct(bh.final.rates.fpr)}`,
+);
+console.log(
+  `classifier (deberta):   s1 TPR ${pct(ch.stage1.rates.tpr)}  FPR ${pct(ch.stage1.rates.fpr)}  |  final TPR ${pct(ch.final.rates.tpr)}  FPR ${pct(ch.final.rates.fpr)}`,
+);
 const best = SWEEP.filter((r) => r.failClosed === 0).sort((a, b) => (b.f1 ?? 0) - (a.f1 ?? 0))[0];
 if (best) {
   console.log(

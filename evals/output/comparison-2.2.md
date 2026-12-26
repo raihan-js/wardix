@@ -1,6 +1,6 @@
 # wardix Stage-1 model swap — 2.2 comparison
 
-Generated 2026-12-26 12:39 UTC by `evals/system/compare.mjs`. Both runs share the same
+Generated 2026-12-26 12:49 UTC by `evals/system/compare.mjs`. Both runs share the same
 786-item dataset, guard model `@cf/meta/llama-guard-3-8b`, and prompt `messages-v1`.
 
 ## Stacks
