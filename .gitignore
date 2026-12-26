@@ -13,6 +13,10 @@ spikes/output/*
 # eval harness (2.1): guard responses are disposable cache; result JSONs commit
 evals/output/guard-cache/
 
+# eval models (2.2): local ONNX exports are reproducible tooling output, not
+# repo content — the published home is the HF bundle repo (roadmap 2.2b).
+evals/models/
+
 # bundled profiles (scripts/bundle-profiles.mjs at prepack; source = repo profiles/)
 packages/cli/profiles/
 packages/mcp/profiles/

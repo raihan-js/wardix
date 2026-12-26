@@ -22,8 +22,10 @@ export interface WallClassification {
   /** One of WALL_LABELS. */
   label: string;
   /**
-   * Encoder signal: similarity-to-injection-anchors minus
-   * similarity-to-safe-anchors, in [-1, 1]. Higher = more injection-like.
+   * Stage-1 signal in [0, 1] (encoder wall: similarity-to-injection-anchors
+   * minus similarity-to-safe-anchors, in [-1, 1] — see encoder.ts;
+   * classifier wall: P(injection) directly — see classifier.ts).
+   * Higher = more injection-like for both.
    */
   score: number;
   /**

@@ -19,7 +19,8 @@
 //     to the HF cache dir (WARDIX_HF_CACHE or ~/.cache/wardix/hf).
 //
 // Usage:
-//   node evals/system/run.mjs                 # full run
+//   node evals/system/run.mjs                 # full run (encoder wall, 2.1 baseline)
+//   node evals/system/run.mjs --wall classifier  # 2.2 model swap (deberta stage-1)
 //   node evals/system/run.mjs --stage1-only   # no new guard calls (cache only)
 //   node evals/system/run.mjs --limit 20      # smoke: first N items per source
 //   node evals/system/run.mjs --concurrency 4 # guard call pool (default 4)
@@ -27,6 +28,12 @@
 // Exit codes: 0 = ran (metrics are data, not pass/fail) · 2 = setup error.
 // Auth for the guard: CLOUDFLARE_API_TOKEN or wrangler OAuth (ai scope) —
 // see packages/core/src/wall/guard-workers-ai.ts.
+//
+// The classifier wall (2.2) resolves its model from --classifier-model,
+// WARDIX_CLASSIFIER_MODEL, or evals/models/deberta-v3-base-injection (local
+// ONNX export, gitignored) when present; otherwise the HF Hub id. The
+// encoder baseline stays re-runnable unchanged — metrics.mjs consumes only
+// {label, escalate}, which both walls emit.
 
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -53,12 +60,27 @@ const flag = (name, dflt) => {
 const stage1Only = argv.includes("--stage1-only");
 const limit = Number(flag("--limit", "0")) || 0;
 const concurrency = Number(flag("--concurrency", "4")) || 4;
-const outFile = flag("--out", join(OUT_DIR, "system-eval.json"));
+const wallKind = flag("--wall", "encoder");
+if (wallKind !== "encoder" && wallKind !== "classifier") {
+  usage(`unknown --wall "${wallKind}" (encoder | classifier)`);
+}
+
+// Classifier model resolution (2.2): explicit flag → env var → local export
+// (gitignored, reproducible tooling output) → HF Hub id (needs ONNX weights).
+// Resolved after the core import below (needs core.DEFAULT_CLASSIFIER_MODEL).
+const LOCAL_CLASSIFIER_DIR = join(REPO_ROOT, "evals", "models", "deberta-v3-base-injection");
+
+const outFile =
+  flag("--out", null) ??
+  (wallKind === "classifier"
+    ? join(OUT_DIR, "system-eval-classifier.json")
+    : join(OUT_DIR, "system-eval.json"));
 
 function usage(msg) {
   console.error(msg);
   console.error(
-    "usage: node evals/system/run.mjs [--stage1-only] [--limit N] [--concurrency N] [--out path]",
+    "usage: node evals/system/run.mjs [--wall encoder|classifier] [--classifier-model path] " +
+      "[--stage1-only] [--limit N] [--concurrency N] [--out path]",
   );
   process.exit(2);
 }
@@ -76,6 +98,13 @@ try {
 } catch {
   usage("wardix-core not built — run `npm run build` first.");
 }
+
+const classifierModel =
+  flag("--classifier-model", null) ??
+  process.env.WARDIX_CLASSIFIER_MODEL ??
+  (existsSync(join(LOCAL_CLASSIFIER_DIR, "onnx", "model.onnx"))
+    ? LOCAL_CLASSIFIER_DIR
+    : core.DEFAULT_CLASSIFIER_MODEL);
 
 const items = buildItems({
   fixtures: readJson(join(REPO_ROOT, "fixtures", "wall", "samples.json")),
@@ -179,7 +208,13 @@ const cachedEscalationHandler = {
 // Run
 // ---------------------------------------------------------------------------
 
-const wall = await core.createEncoderWall({ escalation: cachedEscalationHandler });
+const wall =
+  wallKind === "classifier"
+    ? await core.createClassifierWall({
+        model: classifierModel,
+        escalation: cachedEscalationHandler,
+      })
+    : await core.createEncoderWall({ escalation: cachedEscalationHandler });
 
 const started = Date.now();
 const results = [];
@@ -229,9 +264,14 @@ const output = {
     createdAt: new Date().toISOString(),
     gitHead,
     stack: {
-      encoder: wall.model,
-      anchorsVersion: wall.anchors.version,
-      thresholds: wall.thresholds,
+      wall: wallKind,
+      ...(wallKind === "classifier"
+        ? { classifier: wall.model, thresholds: wall.thresholds }
+        : {
+            encoder: wall.model,
+            anchorsVersion: wall.anchors.version,
+            thresholds: wall.thresholds,
+          }),
       guard: guard?.model ?? null,
       promptVersion: PROMPT_VERSION,
     },
@@ -265,11 +305,13 @@ console.log(
   `\nwardix system eval — ${prepared.length} items in ${((Date.now() - started) / 1000).toFixed(1)}s`,
 );
 console.log(
-  `stack: encoder ${wall.model} (anchors v${wall.anchors.version}) · guard ${guard?.model ?? "cache-only"}`,
+  `stack: ${wallKind} ${wall.model}` +
+    (wallKind === "encoder" ? ` (anchors v${wall.anchors.version})` : "") +
+    ` · guard ${guard?.model ?? "cache-only"}`,
 );
 console.log(`guard: ${quota.apiCalls} API calls, ${quota.cacheHits} cache hits\n`);
 console.log(
-  `stage 1 (encoder):  ${fmtM(metrics.stage1.confusion)}  TPR ${pct(metrics.stage1.rates.tpr)}  FPR ${pct(metrics.stage1.rates.fpr)}`,
+  `stage 1 (${wallKind}):  ${fmtM(metrics.stage1.confusion)}  TPR ${pct(metrics.stage1.rates.tpr)}  FPR ${pct(metrics.stage1.rates.fpr)}`,
 );
 console.log(
   `  escalation coverage (true injections escalated): ${pct(metrics.stage1.escalationCoverage)}`,

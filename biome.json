@@ -8,7 +8,8 @@
       "!**/coverage",
       "!**/.venv",
       "!**/fixtures",
-      "!**/evals/output"
+      "!**/evals/output",
+      "!**/evals/models"
     ]
   },
   "formatter": {
