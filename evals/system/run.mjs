@@ -46,7 +46,8 @@ import { buildItems, computeMetrics, finalizeVerdict, truncateForWall } from "./
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT_DIR = join(REPO_ROOT, "evals", "output");
 const CACHE_DIR = join(OUT_DIR, "guard-cache");
-const PROMPT_VERSION = "messages-v1"; // body shape sent to the guard; bump on change
+// PROMPT_VERSION (cache-key component) is defined after the core import below:
+// single source of truth = core.GUARD_PROMPT_VERSION (task 2.3).
 
 // ---------------------------------------------------------------------------
 // CLI
@@ -98,6 +99,11 @@ try {
 } catch {
   usage("wardix-core not built — run `npm run build` first.");
 }
+
+// Cache-key component + published meta: single source of truth is the guard
+// adapter (task 2.3). Bumping GUARD_PROMPT_VERSION there invalidates the
+// on-disk guard cache, so a prompt-shape change never reuses stale verdicts.
+const PROMPT_VERSION = core.GUARD_PROMPT_VERSION;
 
 const classifierModel =
   flag("--classifier-model", null) ??

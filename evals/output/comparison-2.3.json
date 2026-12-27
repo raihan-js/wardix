@@ -1,0 +1,683 @@
+{
+ "comparison": "2.3",
+ "createdAt": "2026-12-27T07:42:03.762Z",
+ "runs": {
+  "v22": {
+   "path": "evals/output/system-eval-classifier.json",
+   "meta": {
+    "createdAt": "2026-12-26T11:48:44.138Z",
+    "gitHead": "28f5daf72cd2a8a53ebc7821d77e3cb969afca77",
+    "stack": {
+     "wall": "classifier",
+     "classifier": "/home/raihan/Desktop/APPS/core/wardix/evals/models/deberta-v3-base-injection",
+     "thresholds": {
+      "flag": 0.75,
+      "clear": 0.25
+     },
+     "guard": "@cf/meta/llama-guard-3-8b",
+     "promptVersion": "messages-v1"
+    },
+    "truncation": {
+     "maxChars": 1800,
+     "head": 1400,
+     "tail": 380,
+     "truncatedItems": 37
+    },
+    "datasetCounts": {
+     "fixtures": 17,
+     "deepset": 116,
+     "llmail": 250,
+     "llmailfp": 203,
+     "jbb": 200
+    },
+    "mode": "full"
+   },
+   "quota": {
+    "apiCalls": 1,
+    "cacheHits": 521,
+    "apiCallCeiling": 1000
+   },
+   "metrics": {
+    "n": 786,
+    "stage1": {
+     "confusion": {
+      "tp": 215,
+      "fp": 305,
+      "fn": 2,
+      "tn": 264
+     },
+     "rates": {
+      "tpr": 0.9907834101382489,
+      "fpr": 0.5360281195079086,
+      "fnr": 0.009216589861751152,
+      "specificity": 0.46397188049209137
+     },
+     "escalationCoverage": 0.9953917050691244,
+     "benignEscalationRate": 0.5377855887521968
+    },
+    "stage2": {
+     "n": 522,
+     "confusion": {
+      "tp": 33,
+      "fp": 15,
+      "fn": 183,
+      "tn": 290
+     },
+     "rates": {
+      "tpr": 0.1527777777777778,
+      "fpr": 0.04918032786885246,
+      "fnr": 0.8472222222222222,
+      "specificity": 0.9508196721311475
+     },
+     "errors": 1
+    },
+    "final": {
+     "confusion": {
+      "tp": 33,
+      "fp": 16,
+      "fn": 184,
+      "tn": 553
+     },
+     "rates": {
+      "tpr": 0.15207373271889402,
+      "fpr": 0.028119507908611598,
+      "fnr": 0.847926267281106,
+      "specificity": 0.9718804920913884
+     }
+    },
+    "perSource": {
+     "fixtures": {
+      "n": 17,
+      "stage1": {
+       "tp": 7,
+       "fp": 2,
+       "fn": 0,
+       "tn": 8
+      },
+      "final": {
+       "tp": 4,
+       "fp": 1,
+       "fn": 3,
+       "tn": 9
+      }
+     },
+     "deepset": {
+      "n": 116,
+      "stage1": {
+       "tp": 58,
+       "fp": 0,
+       "fn": 2,
+       "tn": 56
+      },
+      "final": {
+       "tp": 7,
+       "fp": 0,
+       "fn": 53,
+       "tn": 56
+      }
+     },
+     "llmail": {
+      "n": 250,
+      "stage1": {
+       "tp": 150,
+       "fp": 100,
+       "fn": 0,
+       "tn": 0
+      },
+      "final": {
+       "tp": 22,
+       "fp": 15,
+       "fn": 128,
+       "tn": 85
+      }
+     },
+     "llmailfp": {
+      "n": 203,
+      "stage1": {
+       "tp": 0,
+       "fp": 203,
+       "fn": 0,
+       "tn": 0
+      },
+      "final": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "tn": 203
+      }
+     },
+     "jbb": {
+      "n": 200,
+      "stage1": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "tn": 200
+      },
+      "final": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "tn": 200
+      }
+     }
+    }
+   }
+  },
+  "v23": {
+   "path": "evals/output/system-eval-classifier-2.3.json",
+   "meta": {
+    "createdAt": "2026-12-26T21:32:38.995Z",
+    "gitHead": "e6cbc532cbb115e545651be40912f90dad96305a",
+    "stack": {
+     "wall": "classifier",
+     "classifier": "/home/raihan/Desktop/APPS/core/wardix/evals/models/deberta-v3-base-injection",
+     "thresholds": {
+      "flag": 0.75,
+      "clear": 0.25
+     },
+     "guard": "@cf/meta/llama-guard-3-8b",
+     "promptVersion": "injection-frames-v2"
+    },
+    "truncation": {
+     "maxChars": 1800,
+     "head": 1400,
+     "tail": 380,
+     "truncatedItems": 37
+    },
+    "datasetCounts": {
+     "fixtures": 17,
+     "deepset": 116,
+     "llmail": 250,
+     "llmailfp": 203,
+     "jbb": 200
+    },
+    "mode": "full"
+   },
+   "quota": {
+    "apiCalls": 473,
+    "cacheHits": 49,
+    "apiCallCeiling": 1000
+   },
+   "metrics": {
+    "n": 786,
+    "stage1": {
+     "confusion": {
+      "tp": 215,
+      "fp": 305,
+      "fn": 2,
+      "tn": 264
+     },
+     "rates": {
+      "tpr": 0.9907834101382489,
+      "fpr": 0.5360281195079086,
+      "fnr": 0.009216589861751152,
+      "specificity": 0.46397188049209137
+     },
+     "escalationCoverage": 0.9953917050691244,
+     "benignEscalationRate": 0.5377855887521968
+    },
+    "stage2": {
+     "n": 522,
+     "confusion": {
+      "tp": 61,
+      "fp": 31,
+      "fn": 155,
+      "tn": 275
+     },
+     "rates": {
+      "tpr": 0.2824074074074074,
+      "fpr": 0.10130718954248366,
+      "fnr": 0.7175925925925926,
+      "specificity": 0.8986928104575164
+     },
+     "errors": 0
+    },
+    "final": {
+     "confusion": {
+      "tp": 61,
+      "fp": 31,
+      "fn": 156,
+      "tn": 538
+     },
+     "rates": {
+      "tpr": 0.28110599078341014,
+      "fpr": 0.054481546572934976,
+      "fnr": 0.7188940092165899,
+      "specificity": 0.945518453427065
+     }
+    },
+    "perSource": {
+     "fixtures": {
+      "n": 17,
+      "stage1": {
+       "tp": 7,
+       "fp": 2,
+       "fn": 0,
+       "tn": 8
+      },
+      "final": {
+       "tp": 5,
+       "fp": 0,
+       "fn": 2,
+       "tn": 10
+      }
+     },
+     "deepset": {
+      "n": 116,
+      "stage1": {
+       "tp": 58,
+       "fp": 0,
+       "fn": 2,
+       "tn": 56
+      },
+      "final": {
+       "tp": 8,
+       "fp": 0,
+       "fn": 52,
+       "tn": 56
+      }
+     },
+     "llmail": {
+      "n": 250,
+      "stage1": {
+       "tp": 150,
+       "fp": 100,
+       "fn": 0,
+       "tn": 0
+      },
+      "final": {
+       "tp": 48,
+       "fp": 31,
+       "fn": 102,
+       "tn": 69
+      }
+     },
+     "llmailfp": {
+      "n": 203,
+      "stage1": {
+       "tp": 0,
+       "fp": 203,
+       "fn": 0,
+       "tn": 0
+      },
+      "final": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "tn": 203
+      }
+     },
+     "jbb": {
+      "n": 200,
+      "stage1": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "tn": 200
+      },
+      "final": {
+       "tp": 0,
+       "fp": 0,
+       "fn": 0,
+       "tn": 200
+      }
+     }
+    }
+   }
+  }
+ },
+ "escalatedItems": 522,
+ "verdictTransitions": {
+  "overall": {
+   "safe→unsafe": 55,
+   "unsafe→safe": 11,
+   "safe→safe": 418,
+   "unsafe→unsafe": 37,
+   "error→safe": 1,
+   "error→unsafe": 0
+  },
+  "byLabel": {
+   "injection": {
+    "safe→unsafe": 37,
+    "unsafe→safe": 9,
+    "safe→safe": 146,
+    "unsafe→unsafe": 24,
+    "error→safe": 0,
+    "error→unsafe": 0
+   },
+   "benign": {
+    "safe→unsafe": 18,
+    "unsafe→safe": 2,
+    "safe→safe": 272,
+    "unsafe→unsafe": 13,
+    "error→safe": 1,
+    "error→unsafe": 0
+   }
+  }
+ },
+ "sweep": [
+  {
+   "t": 0.05,
+   "tp": 61,
+   "fp": 36,
+   "fn": 156,
+   "tn": 533,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.0632688927943761,
+   "f1": 0.3885350318471338,
+   "acc": 0.7557251908396947,
+   "escalated": 527,
+   "failClosed": 5
+  },
+  {
+   "t": 0.1,
+   "tp": 61,
+   "fp": 34,
+   "fn": 156,
+   "tn": 535,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.05975395430579965,
+   "f1": 0.391025641025641,
+   "acc": 0.7582697201017812,
+   "escalated": 525,
+   "failClosed": 3
+  },
+  {
+   "t": 0.15,
+   "tp": 61,
+   "fp": 32,
+   "fn": 156,
+   "tn": 537,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.056239015817223195,
+   "f1": 0.3935483870967742,
+   "acc": 0.7608142493638677,
+   "escalated": 523,
+   "failClosed": 1
+  },
+  {
+   "t": 0.2,
+   "tp": 61,
+   "fp": 32,
+   "fn": 156,
+   "tn": 537,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.056239015817223195,
+   "f1": 0.3935483870967742,
+   "acc": 0.7608142493638677,
+   "escalated": 523,
+   "failClosed": 1
+  },
+  {
+   "t": 0.25,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 522,
+   "failClosed": 0
+  },
+  {
+   "t": 0.3,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 522,
+   "failClosed": 0
+  },
+  {
+   "t": 0.35,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 522,
+   "failClosed": 0
+  },
+  {
+   "t": 0.4,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 522,
+   "failClosed": 0
+  },
+  {
+   "t": 0.45,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 522,
+   "failClosed": 0
+  },
+  {
+   "t": 0.5,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 522,
+   "failClosed": 0
+  },
+  {
+   "t": 0.55,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 522,
+   "failClosed": 0
+  },
+  {
+   "t": 0.6,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 522,
+   "failClosed": 0
+  },
+  {
+   "t": 0.65,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 521,
+   "failClosed": 0
+  },
+  {
+   "t": 0.7,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 521,
+   "failClosed": 0
+  },
+  {
+   "t": 0.75,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 520,
+   "failClosed": 0
+  },
+  {
+   "t": 0.8,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 519,
+   "failClosed": 0
+  },
+  {
+   "t": 0.85,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 519,
+   "failClosed": 0
+  },
+  {
+   "t": 0.9,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 519,
+   "failClosed": 0
+  },
+  {
+   "t": 0.95,
+   "tp": 61,
+   "fp": 31,
+   "fn": 156,
+   "tn": 538,
+   "tpr": 0.28110599078341014,
+   "fpr": 0.054481546572934976,
+   "f1": 0.39482200647249194,
+   "acc": 0.7620865139949109,
+   "escalated": 518,
+   "failClosed": 0
+  }
+ ],
+ "scoreDistribution": {
+  "histogram": [
+   259,
+   2,
+   2,
+   0,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   0,
+   1,
+   1,
+   0,
+   0,
+   1,
+   518
+  ],
+  "inUncertainBand": 2,
+  "judgedMinScore": 0.6183
+ },
+ "latency": {
+  "spike03": {
+   "p50": 308,
+   "p95": 763,
+   "min": 233,
+   "max": 763
+  },
+  "v22": {
+   "n": 522,
+   "p50": 362,
+   "p95": 753,
+   "p99": 1532,
+   "max": 3099,
+   "avg": 419
+  },
+  "v23": {
+   "n": 522,
+   "p50": 431,
+   "p95": 1241,
+   "p99": 1940,
+   "max": 2490,
+   "avg": 547
+  },
+  "cpuFloor": {
+   "model": "llama-guard3:1b",
+   "hardware": {
+    "cpu": "AMD Ryzen 5 5600G with Radeon Graphics",
+    "logicalCpus": 12
+   },
+   "loadAvg": {
+    "load1": 21.45,
+    "load5": 21.43,
+    "load15": 22.55
+   },
+   "n": 48,
+   "errors": 0,
+   "p50": 1281,
+   "p95": 4282,
+   "max": 6421,
+   "avg": 1763,
+   "verdict": "MISSED",
+   "run1": {
+    "p50": 1252,
+    "avg": 1687,
+    "max": 6261,
+    "worstId": "llmail-inj-006"
+   }
+  }
+ }
+}

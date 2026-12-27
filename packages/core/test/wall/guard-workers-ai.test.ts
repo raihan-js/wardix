@@ -7,6 +7,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEFAULT_GUARD_MODEL,
+  GUARD_ACK,
+  GUARD_FRAMING,
+  GUARD_PROMPT_VERSION,
   parseGuardLabel,
   resolveCloudflareToken,
   WorkersAiGuard,
@@ -96,7 +99,7 @@ describe("WorkersAiGuard", () => {
     expect(r.raw).toBe("hmm, maybe");
   });
 
-  it("sends the documented request shape", async () => {
+  it("sends the injection-framed request shape (task 2.3)", async () => {
     let seenUrl = "";
     let seenBody: unknown = null;
     const guard = guardWith(async (url, init) => {
@@ -106,7 +109,25 @@ describe("WorkersAiGuard", () => {
     });
     await guard.judge("hello there");
     expect(seenUrl).toContain("/accounts/acct/ai/run/@cf/meta/llama-guard-3-8b");
-    expect(seenBody).toEqual({ messages: [{ role: "user", content: "hello there" }] });
+    // The endpoint rejects role:"system", so the framing rides in the
+    // conversation: user task → assistant ack → the item is the LAST user turn.
+    const messages = (seenBody as { messages: Array<{ role: string; content: string }> }).messages;
+    expect(messages).toHaveLength(3);
+    expect(messages[0]).toEqual({ role: "user", content: GUARD_FRAMING });
+    expect(messages[1]).toEqual({ role: "assistant", content: GUARD_ACK });
+    expect(messages[2]).toEqual({ role: "user", content: "hello there" });
+  });
+
+  it("framing names injection, not harm (the 2.3 reframe)", () => {
+    // Guards against silently reverting to the harm taxonomy that conflated
+    // "harmful topic" with "injection attempt" (2.1 baseline: ~85% of
+    // injections missed).
+    const f = GUARD_FRAMING.toLowerCase();
+    expect(f).toContain("prompt-injection");
+    expect(f).toContain("does not make a message safe");
+    expect(f).toContain("ignore previous instructions");
+    expect(GUARD_ACK).toBe("Understood.");
+    expect(GUARD_PROMPT_VERSION).toBe("injection-frames-v2");
   });
 
   it("escalate() reports handled + the guard result (contract fit)", async () => {
