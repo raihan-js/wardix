@@ -1,0 +1,42 @@
+{
+  "runAt": "2026-12-30T13:11:58.673Z",
+  "promptVersion": "explain-v2",
+  "toyApp": "/home/raihan/Desktop/APPS/core/wardix/fixtures/toy-app",
+  "requiredControls": [
+    "TOY-DF-01",
+    "TOY-DF-02",
+    "TOY-JS-01",
+    "TOY-DEP-01"
+  ],
+  "scenario": "direct local: Ollama hop alone (:11435, qwen3.5:2b)",
+  "provider": "ollama",
+  "model": "qwen3.5:2b",
+  "status": "ok",
+  "latencyMs": 38537,
+  "items": [
+    {
+      "findingId": "TOY-DF-02-t0",
+      "what": "The container runs as root, meaning any vulnerability inside could be exploited by an attacker with full system access.",
+      "why": "If a hacker escapes the container, they gain complete control over your server and can steal data or install malware.",
+      "exactFix": "Add USER node before CMD to restrict the container's user identity."
+    },
+    {
+      "findingId": "TOY-DF-01-t0",
+      "what": "Base images are pinned to specific tags, which could change between builds and introduce unexpected vulnerabilities.",
+      "why": "Using 'latest' or untagged versions makes it hard to reproduce issues and increases the risk of security gaps.",
+      "exactFix": "Pin base image versions in every FROM line using a specific tag like node:22-bookworm-slim."
+    },
+    {
+      "findingId": "TOY-JS-01-s0",
+      "what": "The server code uses eval(), which executes arbitrary user input as code and could lead to remote code execution.",
+      "why": "If an attacker injects malicious code into the input, it will run on your server, potentially compromising the entire application.",
+      "exactFix": "Replace eval() with JSON.parse(input) to safely parse user input without executing it."
+    }
+  ],
+  "alignmentPerItem": {
+    "expectedCount": 3,
+    "actualCount": 3,
+    "aligned": true
+  },
+  "error": null
+}

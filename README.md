@@ -66,6 +66,28 @@ The flagship explainer model family is
 [Qwen3.5-9B-anti-attack-cyber](https://huggingface.co/raihan-js/Qwen3.5-9B-anti-attack-cyber)
 (GGUF); the framework itself is model-agnostic.
 
+## Explainer (opt-in)
+
+Scans are deterministic and offline by default. Pass `--explain` (CLI) or
+`explain: true` (MCP `wardix_scan`) to additionally get per-finding
+what / why / exact-fix explanations, in priority order:
+
+```sh
+wardix scan selfhosted-webapp . --explain                    # cloud explanations
+wardix scan selfhosted-webapp . --explain --explain-local    # try the local hop first
+```
+
+- **Cloud (default):** Cloudflare Workers AI `@cf/qwen/qwen3.8-27b` (free
+  tier). Needs a Cloudflare token: `CLOUDFLARE_API_TOKEN`, or a logged-in
+  wrangler session (`npx wrangler whoami`).
+- **Local hop (optional):** Ollama `qwen3.5:2b` on the second instance
+  (`http://127.0.0.1:11435`; override with `WARDIX_OLLAMA_HOST`). Enable
+  with `--explain-local` / `WARDIX_EXPLAIN_LOCAL=1`.
+- **Fallback:** if no model can answer, the scan verdict stands alone — the
+  explanation layer reports `unavailable`, the deterministic remediation is
+  authoritative, and your agent runtime can expand the findings itself.
+  The verdict and the exit code never change.
+
 ## Status
 
 Phase 2 in progress — the system eval harness and the Stage-1 classifier wall

@@ -25,16 +25,14 @@
 // publishes the population numbers. Bump GUARD_PROMPT_VERSION on any change
 // to this shape — the eval cache is keyed by it.
 //
-// Auth resolution order:
+// Auth resolution order lives in ./cloudflare (shared with the task-2.4
+// explainer adapter):
 //   1. explicit `token` option
 //   2. CLOUDFLARE_API_TOKEN env (scoped API token — CI/cloud deploys)
 //   3. wrangler OAuth token in ~/.config/.wrangler/config/default.toml
 //      (needs the ai scope: `wrangler login` default scopes include it)
 
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-
+import { CLOUDFLARE_ACCOUNT_ENV, DEFAULT_ACCOUNT_ID, resolveCloudflareToken } from "./cloudflare";
 import type {
   EscalatedItem,
   EscalationHandler,
@@ -42,14 +40,17 @@ import type {
   Stage2Result,
 } from "./escalation";
 
+// Re-exported so existing imports (`from "./guard-workers-ai"` and the wall
+// barrel) keep resolving; the definitions moved to ./cloudflare in task 2.4.
+export {
+  CLOUDFLARE_ACCOUNT_ENV,
+  CLOUDFLARE_TOKEN_ENV,
+  DEFAULT_ACCOUNT_ID,
+  resolveCloudflareToken,
+} from "./cloudflare";
+
 /** Default Stage-2 guard (spike 0.3 choice: llama-guard-3-8b on Workers AI). */
 export const DEFAULT_GUARD_MODEL = "@cf/meta/llama-guard-3-8b";
-
-/** Owner's Cloudflare account (public id; env-overridable for other deploys). */
-export const DEFAULT_ACCOUNT_ID = "c3f51fbb4bb03e6b5b202827f3808704";
-
-export const CLOUDFLARE_TOKEN_ENV = "CLOUDFLARE_API_TOKEN";
-export const CLOUDFLARE_ACCOUNT_ENV = "CLOUDFLARE_ACCOUNT_ID";
 
 /**
  * Task 2.3 — the guard prompt shape version. The eval harness caches guard
@@ -90,28 +91,6 @@ export interface WorkersAiGuardOptions {
   readonly fetchImpl?: typeof globalThis.fetch;
   /** Per-call timeout; default 30 s (spike 0.3 measured p50 308 ms). */
   readonly timeoutMs?: number;
-}
-
-/**
- * Resolve a Cloudflare token: explicit > env > wrangler OAuth config.
- * Throws a typed Error when nothing is configured (the wall degrades to
- * fail-closed; callers surface it, they do not crash on it).
- */
-export function resolveCloudflareToken(explicit?: string): string {
-  if (explicit) return explicit;
-  const fromEnv = process.env[CLOUDFLARE_TOKEN_ENV];
-  if (fromEnv) return fromEnv;
-  const tomlPath = join(homedir(), ".config", ".wrangler", "config", "default.toml");
-  try {
-    const match = readFileSync(tomlPath, "utf8").match(/oauth_token\s*=\s*"([^"]+)"/);
-    if (match?.[1]) return match[1];
-  } catch {
-    // no wrangler config on this machine
-  }
-  throw new Error(
-    `WorkersAiGuard: no credentials found. Set ${CLOUDFLARE_TOKEN_ENV} (scoped API token) ` +
-      `or run \`wrangler login\` (OAuth token with the ai scope).`,
-  );
 }
 
 /**

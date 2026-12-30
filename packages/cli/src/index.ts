@@ -19,8 +19,12 @@ import {
   aggregateVerdict,
   type ControlRunResult,
   createEncoderWall,
+  createExplainerChain,
   detectToolchain,
   EncoderUnavailableError,
+  type Explanation,
+  explainerInputFromVerdict,
+  type Finding,
   findProfileDir,
   findProfilesRoot,
   listProfiles,
@@ -53,6 +57,10 @@ export interface ParsedArgs {
   positional: string[];
   /** Machine-readable JSON output. */
   json: boolean;
+  /** Opt-in explainer layer (task 2.4): per-finding what/why/exact-fix. */
+  explain: boolean;
+  /** With --explain: try the local Ollama hop before cloud. */
+  explainLocal: boolean;
   /** Explicit profiles/ root (or a direct profile directory). */
   profileDir?: string;
   /** Domain for email-dns controls. */
@@ -84,6 +92,12 @@ Arguments:
 
 Options:
   --json                 Machine-readable JSON output
+  --explain              Opt-in explainer layer: per-finding what / why /
+                         exact-fix from Workers AI qwen3.8-27b (optional
+                         local Ollama hop, host-agent fallback). Off by
+                         default; exit codes stay verdict-driven.
+  --explain-local        With --explain: try the local Ollama hop first
+                         (or set $WARDIX_EXPLAIN_LOCAL=1)
   --profile-dir <dir>    Explicit profiles/ root (or $WARDIX_PROFILES)
   --domain <domain>      Domain for email-dns controls
   --repo-root <dir>      Repo root for tool overrides (.venv/bin/semgrep)
@@ -102,6 +116,8 @@ Exit codes: 0 pass/verified/safe · 1 fail/unverified/flagged · 2 usage/error/u
 export function parseArgs(argv: readonly string[]): ParsedArgs {
   const positional: string[] = [];
   let json = false;
+  let explain = false;
+  let explainLocal = false;
   let profileDir: string | undefined;
   let domain: string | undefined;
   let repoRoot: string | undefined;
@@ -122,6 +138,12 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     switch (arg) {
       case "--json":
         json = true;
+        break;
+      case "--explain":
+        explain = true;
+        break;
+      case "--explain-local":
+        explainLocal = true;
         break;
       case "-v":
       case "--version":
@@ -177,6 +199,8 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
     command: command ?? "status",
     positional,
     json,
+    explain,
+    explainLocal,
     profileDir,
     domain,
     repoRoot,
@@ -217,6 +241,7 @@ export interface Deps {
   aggregateVerdict: typeof aggregateVerdict;
   verifyAfterFix: typeof verifyAfterFix;
   createEncoderWall: typeof createEncoderWall;
+  createExplainerChain: typeof createExplainerChain;
 }
 
 export const realDeps: Deps = {
@@ -229,6 +254,7 @@ export const realDeps: Deps = {
   aggregateVerdict,
   verifyAfterFix,
   createEncoderWall,
+  createExplainerChain,
 };
 
 // ---------------------------------------------------------------------------
@@ -273,18 +299,22 @@ export function renderStatus(
   return `${lines.join("\n")}\n`;
 }
 
-/** Render a scan verdict + findings + plain-language fixes. */
-export function renderScan(profile: Profile, verdict: Verdict, opts: { json: boolean }): string {
+/** Render a scan verdict + findings + plain-language fixes (+ optional explanations). */
+export function renderScan(
+  profile: Profile,
+  verdict: Verdict,
+  opts: { json: boolean; explanation?: Explanation },
+): string {
   if (opts.json) {
-    return `${JSON.stringify(
-      {
-        version: VERSION,
-        profile: profile.profile,
-        verdict,
-      },
-      null,
-      2,
-    )}\n`;
+    const payload: Record<string, unknown> = {
+      version: VERSION,
+      profile: profile.profile,
+      verdict,
+    };
+    // The explanation key exists only when explanations were requested —
+    // default --json output stays byte-identical to pre-2.4.
+    if (opts.explanation) payload.explanation = opts.explanation;
+    return `${JSON.stringify(payload, null, 2)}\n`;
   }
 
   const lines: string[] = [];
@@ -345,6 +375,12 @@ export function renderScan(profile: Profile, verdict: Verdict, opts: { json: boo
     lines.push("");
   }
 
+  // Task 2.4 — opt-in explanation layer (what/why/exact-fix per finding).
+  if (opts.explanation) {
+    lines.push(renderExplanations(opts.explanation, verdict.findings));
+    lines.push("");
+  }
+
   if (verdict.notes.length > 0) {
     lines.push("Notes:");
     for (const note of verdict.notes) lines.push(`  - ${note}`);
@@ -353,6 +389,50 @@ export function renderScan(profile: Profile, verdict: Verdict, opts: { json: boo
 
   lines.push(`Generated ${verdict.generatedAt} in ${String(verdict.findings.length)} finding(s).`);
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * Render the optional explanation layer (task 2.4). Items arrive in
+ * priority order (severity desc, confirmed first, required controls first);
+ * key them back to findings for title/severity context. When no provider
+ * could answer, say so plainly and point at the deterministic remediation —
+ * the host agent's duty, never a scan failure.
+ */
+export function renderExplanations(explanation: Explanation, findings: Finding[]): string {
+  const lines: string[] = [];
+  if (explanation.status === "unavailable" || explanation.items.length === 0) {
+    lines.push(`Explanations: unavailable${explanation.error ? ` — ${explanation.error}` : ""}`);
+    lines.push("  The host agent should expand on these findings; the");
+    lines.push("  deterministic remediation above is authoritative.");
+    return lines.join("\n");
+  }
+  const byId = new Map(findings.map((f) => [f.id, f]));
+  const provider = explanation.model
+    ? `${explanation.provider} (${explanation.model})`
+    : explanation.provider;
+  const meta = [
+    provider,
+    explanation.status,
+    typeof explanation.latencyMs === "number" ? `${String(explanation.latencyMs)}ms` : null,
+    typeof explanation.neurons === "number" ? `${String(explanation.neurons)} neurons` : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(", ");
+  lines.push(`Explanations (${meta}):`);
+  explanation.items.forEach((item, i) => {
+    const f = byId.get(item.findingId);
+    const label = f
+      ? ` [${f.severity.toUpperCase()}] ${f.controlId} — ${f.title}`
+      : ` ${item.findingId}`;
+    lines.push(`  ${String(i + 1)}.${label}`);
+    lines.push(`     What: ${item.what}`);
+    lines.push(`     Why:  ${item.why}`);
+    lines.push(`     Fix:  ${item.exactFix}`);
+  });
+  if (explanation.status === "partial" && explanation.error) {
+    lines.push(`  (partial — ${explanation.error})`);
+  }
+  return lines.join("\n");
 }
 
 /** Render verify output. */
@@ -451,7 +531,21 @@ async function cmdScan(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
   const ctx = buildContext(args, profileDir, target);
   const report = await deps.runProfile(profile, ctx);
   const verdict = deps.aggregateVerdict(profile, target, report.results);
-  io.stdout(renderScan(profile, verdict, { json: args.json }));
+
+  // Task 2.4 — opt-in explainer layer. Additive: it never changes the
+  // verdict or the exit code below (they stay verdict-driven).
+  let explanation: Explanation | undefined;
+  if (args.explain) {
+    const requiredIds = profile.controls
+      .filter((c) => c.requirement === "required")
+      .map((c) => c.id);
+    const explainer = deps.createExplainerChain({
+      localFirst: args.explainLocal || process.env.WARDIX_EXPLAIN_LOCAL === "1",
+    });
+    explanation = await explainer.explain(explainerInputFromVerdict(verdict, requiredIds));
+  }
+
+  io.stdout(renderScan(profile, verdict, { json: args.json, explanation }));
   return verdict.passed ? 0 : 1;
 }
 

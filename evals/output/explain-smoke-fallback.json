@@ -1,0 +1,48 @@
+{
+  "runAt": "2026-12-30T13:11:20.135Z",
+  "promptVersion": "explain-v2",
+  "toyApp": "/home/raihan/Desktop/APPS/core/wardix/fixtures/toy-app",
+  "requiredControls": [
+    "TOY-DF-01",
+    "TOY-DF-02",
+    "TOY-JS-01",
+    "TOY-DEP-01"
+  ],
+  "scenario": "fallback chain: cloud forced down (model @cf/qwen/does-not-exist) → local Ollama hop :11435",
+  "chain": [
+    "workers-ai(@cf/qwen/does-not-exist)",
+    "ollama(http://127.0.0.1:11435, qwen3.5:2b)",
+    "host-agent"
+  ],
+  "provider": "ollama",
+  "model": "qwen3.5:2b",
+  "status": "ok",
+  "latencyMs": 30547,
+  "neurons": null,
+  "items": [
+    {
+      "findingId": "TOY-DF-02-t0",
+      "what": "The Dockerfile runs the application as root, which is dangerous if a container escape occurs.",
+      "why": "If an attacker escapes the container, they will have full access to your host system instead of being limited to just that app.",
+      "exactFix": "Add a USER instruction before CMD to run the app as 'node' instead of root."
+    },
+    {
+      "findingId": "TOY-DF-01-t0",
+      "what": "Base images are pinned to an explicit tag like '22-bookworm-slim', which is good practice.",
+      "why": "Using specific tags ensures your build always gets the same image version, preventing unexpected behavior from updates.",
+      "exactFix": "Ensure every FROM line uses a fixed tag (e.g., node:22-bookworm-slim) and avoid using :latest."
+    },
+    {
+      "findingId": "TOY-JS-01-s0",
+      "what": "The server code currently uses eval() to execute user input, which is unsafe.",
+      "why": "eval() allows malicious code to run if an attacker injects a string into the input parameter.",
+      "exactFix": "Replace eval(input) with JSON.parse(input) to safely parse and execute the data."
+    }
+  ],
+  "alignmentPerItem": {
+    "expectedCount": 3,
+    "actualCount": 3,
+    "aligned": true
+  },
+  "error": null
+}

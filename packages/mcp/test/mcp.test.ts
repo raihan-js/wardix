@@ -15,7 +15,15 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
-import type { AnchorSet, Embedder, Finding, ScanReport, ToolchainReport } from "wardix-core";
+import type {
+  AnchorSet,
+  Embedder,
+  ExplainerInput,
+  Explanation,
+  Finding,
+  ScanReport,
+  ToolchainReport,
+} from "wardix-core";
 import {
   aggregateVerdict,
   EncoderUnavailableError,
@@ -104,6 +112,18 @@ function fakeDeps(report: ScanReport, overrides: Partial<McpDeps> = {}): McpDeps
     aggregateVerdict,
     verifyAfterFix,
     createEncoderWall: async () => fakeEncoderWall(),
+    // Task 2.4 default stub: the host-agent "unavailable" shape. Only reached
+    // when a tool call passes explain:true — default scans never call it.
+    createExplainerChain: () => ({
+      provider: "stub",
+      explain: async (input: ExplainerInput) => ({
+        provider: "host-agent",
+        status: "unavailable" as const,
+        items: [],
+        generatedAt: new Date().toISOString(),
+        error: `stub: no explainer provider available; ${String(input.findings.length)} finding(s) carried`,
+      }),
+    }),
     ...overrides,
   };
 }
@@ -262,6 +282,102 @@ describe("wardix_scan", () => {
     const res = await call(client, "wardix_scan", { profile: "nope" });
     expect(res.isError).toBe(true);
     expect(res.content[0]?.text).toContain("not found");
+    await client.close();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// wardix_scan explain (task 2.4) — opt-in explanation layer
+// ---------------------------------------------------------------------------
+
+describe("wardix_scan explain (task 2.4)", () => {
+  const okStub = (input: ExplainerInput): Explanation => ({
+    provider: "workers-ai",
+    model: "@cf/qwen/qwen3.8-27b",
+    status: "ok",
+    items: input.findings.map((f) => ({
+      findingId: f.id,
+      what: `what ${f.controlId} means`,
+      why: "why it matters",
+      exactFix: "the exact fix",
+    })),
+    generatedAt: new Date().toISOString(),
+    latencyMs: 123,
+    neurons: 456,
+  });
+
+  it("explain:true adds a per-finding explanation to structuredContent + text", async () => {
+    const client = await connectedClient(
+      fakeDeps(failReport, {
+        createExplainerChain: () => ({
+          provider: "stub",
+          explain: async (input: ExplainerInput) => okStub(input),
+        }),
+      }),
+    );
+    const res = await call(client, "wardix_scan", {
+      profile: "toy",
+      target: "/some/target",
+      explain: true,
+    });
+    expect(res.isError).toBeFalsy();
+    const sc = res.structuredContent as { explanation?: Explanation };
+    expect(sc.explanation?.status).toBe("ok");
+    expect(sc.explanation?.provider).toBe("workers-ai");
+    const confirmed = failReport.results.flatMap((r) => r.findings);
+    expect(sc.explanation?.items).toHaveLength(confirmed.length);
+    const ids = confirmed.map((f) => f.id);
+    for (const item of sc.explanation?.items ?? []) {
+      expect(ids).toContain(item.findingId);
+      expect(item.what).toContain("means");
+      expect(item.exactFix).toBe("the exact fix");
+    }
+    const text = res.content.map((c) => c.text ?? "").join("\n");
+    expect(text).toContain(
+      "Explanations (workers-ai, @cf/qwen/qwen3.8-27b, ok, 123ms, 456 neurons):",
+    );
+    expect(text).toContain("What: what TOY-DF-02 means");
+    expect(text).toContain("Fix:  the exact fix");
+    await client.close();
+  });
+
+  it("explain:true with no provider reachable → unavailable block, verdict untouched", async () => {
+    const client = await connectedClient(fakeDeps(failReport));
+    const res = await call(client, "wardix_scan", {
+      profile: "toy",
+      target: "/some/target",
+      explain: true,
+    });
+    expect(res.isError).toBeFalsy();
+    const sc = res.structuredContent as {
+      verdict: { passed: boolean };
+      explanation?: Explanation;
+    };
+    expect(sc.explanation?.status).toBe("unavailable");
+    expect(sc.explanation?.provider).toBe("host-agent");
+    // The verdict stays verdict-driven — the explanation layer never changes it.
+    expect(sc.verdict.passed).toBe(false);
+    const text = res.content.map((c) => c.text ?? "").join("\n");
+    expect(text).toContain("Explanations: unavailable");
+    expect(text).toContain("host agent");
+    await client.close();
+  });
+
+  it("default scan (no explain flag) carries no explanation key", async () => {
+    const client = await connectedClient(fakeDeps(failReport));
+    const res = await call(client, "wardix_scan", { profile: "toy", target: "/some/target" });
+    expect(res.structuredContent).not.toHaveProperty("explanation");
+    const text = res.content.map((c) => c.text ?? "").join("\n");
+    expect(text).not.toContain("Explanations");
+    await client.close();
+  });
+
+  it("tools/list advertises the explain flag on wardix_scan", async () => {
+    const client = await connectedClient(fakeDeps(failReport));
+    const { tools } = await client.listTools();
+    const scan = tools.find((t) => t.name === "wardix_scan");
+    const schema = scan?.inputSchema as { properties?: Record<string, { type?: string }> };
+    expect(schema.properties?.explain?.type).toBe("boolean");
     await client.close();
   });
 });

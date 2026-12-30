@@ -35,6 +35,7 @@ import {
   type Deps,
   type Io,
   parseArgs,
+  renderExplanations,
   renderScan,
   renderStatus,
   renderVerify,
@@ -312,6 +313,116 @@ describe("renderScan", () => {
     expect(parsed.profile).toBe("toy");
     expect(parsed.verdict.passed).toBe(false);
     expect(parsed.verdict.failingControls).toContain("TOY-DF-02");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// renderExplanations (task 2.4) — the optional explanation layer
+// ---------------------------------------------------------------------------
+
+describe("renderExplanations (task 2.4)", () => {
+  const { profile } = loadProfile(TOY_PROFILE_DIR);
+
+  const baseFinding: Finding = {
+    id: "f-1",
+    controlId: "TOY-DF-02",
+    title: "Dockerfile non-root user missing",
+    severity: "high",
+    evidence: "Dockerfile:1",
+    source: "test",
+    status: "confirmed",
+    remediation: "Add a USER instruction before CMD.",
+  };
+
+  it("renders what/why/exact-fix per item with provider metadata", () => {
+    const text = renderExplanations(
+      {
+        provider: "workers-ai",
+        model: "@cf/qwen/qwen3.8-27b",
+        status: "ok",
+        items: [{ findingId: "f-1", what: "W", why: "Y", exactFix: "F" }],
+        generatedAt: "2026-12-30T00:00:00.000Z",
+        latencyMs: 100,
+        neurons: 50,
+      },
+      [baseFinding],
+    );
+    expect(text).toContain(
+      "Explanations (workers-ai (@cf/qwen/qwen3.8-27b), ok, 100ms, 50 neurons):",
+    );
+    expect(text).toContain("  1. [HIGH] TOY-DF-02 — Dockerfile non-root user missing");
+    expect(text).toContain("     What: W");
+    expect(text).toContain("     Why:  Y");
+    expect(text).toContain("     Fix:  F");
+  });
+
+  it("renders the host-agent note when no provider could answer", () => {
+    const text = renderExplanations(
+      {
+        provider: "host-agent",
+        status: "unavailable",
+        items: [],
+        generatedAt: "2026-12-30T00:00:00.000Z",
+        error: "no explainer provider available; 1 finding(s) carried",
+      },
+      [baseFinding],
+    );
+    expect(text).toContain("Explanations: unavailable — no explainer provider available");
+    expect(text).toContain("The host agent should expand on these findings");
+    expect(text).toContain("deterministic remediation above is authoritative.");
+    expect(text).not.toContain("What:");
+  });
+
+  it("marks partial answers and keeps their items", () => {
+    const text = renderExplanations(
+      {
+        provider: "workers-ai",
+        status: "partial",
+        items: [{ findingId: "f-1", what: "W", why: "Y", exactFix: "F" }],
+        generatedAt: "2026-12-30T00:00:00.000Z",
+        error: "alignment mismatch on retry",
+      },
+      [baseFinding],
+    );
+    expect(text).toContain("partial");
+    expect(text).toContain("     What: W");
+    expect(text).toContain("  (partial — alignment mismatch on retry)");
+  });
+
+  it("renderScan --json includes explanation only when provided", () => {
+    const verdict = aggregateVerdict(profile, "/some/target", failReport.results);
+    const withKey = JSON.parse(
+      renderScan(profile, verdict, {
+        json: true,
+        explanation: {
+          provider: "host-agent",
+          status: "unavailable",
+          items: [],
+          generatedAt: "2026-12-30T00:00:00.000Z",
+        },
+      }),
+    ) as Record<string, unknown>;
+    expect(withKey).toHaveProperty("explanation");
+    const withoutKey = JSON.parse(renderScan(profile, verdict, { json: true })) as Record<
+      string,
+      unknown
+    >;
+    expect(withoutKey).not.toHaveProperty("explanation");
+  });
+
+  it("renderScan text appends the explanation section when provided", () => {
+    const verdict = aggregateVerdict(profile, "/some/target", failReport.results);
+    const text = renderScan(profile, verdict, {
+      json: false,
+      explanation: {
+        provider: "workers-ai",
+        status: "ok",
+        items: [{ findingId: "f-1", what: "W", why: "Y", exactFix: "F" }],
+        generatedAt: "2026-12-30T00:00:00.000Z",
+      },
+    });
+    expect(text).toContain("Explanations (workers-ai, ok):");
+    expect(text).toContain("     What: W");
   });
 });
 

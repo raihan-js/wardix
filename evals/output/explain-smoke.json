@@ -1,0 +1,45 @@
+{
+  "runAt": "2026-12-30T13:10:33.207Z",
+  "promptVersion": "explain-v2",
+  "toyApp": "/home/raihan/Desktop/APPS/core/wardix/fixtures/toy-app",
+  "requiredControls": [
+    "TOY-DF-01",
+    "TOY-DF-02",
+    "TOY-JS-01",
+    "TOY-DEP-01"
+  ],
+  "scenario": "cloud (Workers AI @cf/qwen/qwen3.8-27b) via CLI --explain",
+  "provider": "workers-ai",
+  "model": "@cf/qwen/qwen3.8-27b",
+  "status": "ok",
+  "latencyMs": 8978,
+  "neurons": 138.94090270996094,
+  "findingsCount": 3,
+  "verdictPassed": false,
+  "items": [
+    {
+      "findingId": "TOY-DF-02-t0",
+      "what": "Your Dockerfile is currently missing a USER instruction, meaning your app runs with root privileges by default.",
+      "why": "If a hacker breaks into your app, they will have full admin access to the container, allowing them to delete data or spread to other systems.",
+      "exactFix": "Add the line 'USER node' before the 'CMD' instruction in your Dockerfile to run the app with limited permissions."
+    },
+    {
+      "findingId": "TOY-DF-01-t0",
+      "what": "Your Dockerfile uses base images without specific version tags, such as using ':latest' instead of a fixed version.",
+      "why": "The underlying software can change unexpectedly without your knowledge, which may break your app or introduce new security vulnerabilities.",
+      "exactFix": "Replace any ':latest' tags in your 'FROM' lines with a specific version, for example: 'FROM node:22-bookworm-slim'."
+    },
+    {
+      "findingId": "TOY-JS-01-s0",
+      "what": "Your server code uses the eval() function on line 8 of server.js, which executes text as if it were code.",
+      "why": "Attackers can send malicious text through user inputs that gets executed by eval(), allowing them to take over your server.",
+      "exactFix": "Remove the eval() call and replace it with a safe parser like JSON.parse(input) to handle data without executing it as code."
+    }
+  ],
+  "alignmentPerItem": {
+    "expectedCount": 3,
+    "actualCount": 3,
+    "aligned": true
+  },
+  "error": null
+}

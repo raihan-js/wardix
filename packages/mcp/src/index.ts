@@ -31,8 +31,12 @@ import {
   aggregateVerdict,
   type ControlRunResult,
   createEncoderWall,
+  createExplainerChain,
   detectToolchain,
   EncoderUnavailableError,
+  type Explanation,
+  explainerInputFromVerdict,
+  type Finding,
   findProfileDir,
   findProfilesRoot,
   listProfiles,
@@ -68,6 +72,7 @@ export interface McpDeps {
   aggregateVerdict: typeof aggregateVerdict;
   verifyAfterFix: typeof verifyAfterFix;
   createEncoderWall: typeof createEncoderWall;
+  createExplainerChain: typeof createExplainerChain;
 }
 
 export const realDeps: McpDeps = {
@@ -80,6 +85,7 @@ export const realDeps: McpDeps = {
   aggregateVerdict,
   verifyAfterFix,
   createEncoderWall,
+  createExplainerChain,
 };
 
 // ---------------------------------------------------------------------------
@@ -111,6 +117,21 @@ const PROFILE_INPUT = {
     },
   },
   required: ["profile"],
+} as const;
+
+// wardix_scan adds the task-2.4 opt-in explanation flag on top of the shared
+// profile inputs. Default (flag omitted) keeps the response byte-identical to
+// pre-2.4 — no explanation key, no model call.
+const SCAN_INPUT = {
+  ...PROFILE_INPUT,
+  properties: {
+    ...PROFILE_INPUT.properties,
+    explain: {
+      type: "boolean",
+      description:
+        "Opt-in: add per-finding what/why/exact-fix explanations from the explainer layer (Workers AI qwen3.8-27b, optional local Ollama hop, host-agent fallback). Default false keeps the scan offline and fast. The verdict and exit semantics never change.",
+    },
+  },
 } as const;
 
 const VERIFY_INPUT = {
@@ -156,8 +177,8 @@ const TOOLS = [
   {
     name: "wardix_scan",
     description:
-      "Run a wardix profile against a target. Every finding is re-proven by a deterministic double-run before it is reported. Returns the posture verdict (pass/fail + confidence), all findings with severity and location, and plain-language remediation (what / why / exact fix) for each. structuredContent carries the full JSON.",
-    inputSchema: PROFILE_INPUT,
+      "Run a wardix profile against a target. Every finding is re-proven by a deterministic double-run before it is reported. Returns the posture verdict (pass/fail + confidence), all findings with severity and location, and plain-language remediation (what / why / exact fix) for each. structuredContent carries the full JSON. Pass explain:true to additionally get model-generated per-finding explanations (Workers AI qwen3.8-27b; optional local Ollama hop; host-agent fallback when no provider is reachable).",
+    inputSchema: SCAN_INPUT,
   },
   {
     name: "wardix_verdict",
@@ -274,6 +295,46 @@ function verdictSummaryText(verdict: Verdict): string {
   return lines.join("\n");
 }
 
+/**
+ * Task 2.4 — render the optional explanation block for the text content.
+ * Items arrive in priority order (severity desc, required controls first,
+ * confirmed first); key them back to findings for severity/control context.
+ * When no provider could answer, say so plainly and point at the
+ * deterministic remediation — the host agent's duty, never a scan failure.
+ */
+function explainText(explanation: Explanation, findings: Finding[]): string {
+  if (explanation.status === "unavailable" || explanation.items.length === 0) {
+    return [
+      `Explanations: unavailable${explanation.error ? ` — ${explanation.error}` : ""}`,
+      "  The host agent should expand on these findings; the",
+      "  deterministic remediation above is authoritative.",
+    ].join("\n");
+  }
+  const byId = new Map(findings.map((f) => [f.id, f]));
+  const meta = [
+    explanation.provider,
+    explanation.model ?? null,
+    explanation.status,
+    typeof explanation.latencyMs === "number" ? `${String(explanation.latencyMs)}ms` : null,
+    typeof explanation.neurons === "number" ? `${String(explanation.neurons)} neurons` : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(", ");
+  const lines = [`Explanations (${meta}):`];
+  explanation.items.forEach((item, i) => {
+    const f = byId.get(item.findingId);
+    const label = f ? ` [${f.severity.toUpperCase()}] ${f.controlId}` : ` ${item.findingId}`;
+    lines.push(`  ${String(i + 1)}.${label}`);
+    lines.push(`     What: ${item.what}`);
+    lines.push(`     Why:  ${item.why}`);
+    lines.push(`     Fix:  ${item.exactFix}`);
+  });
+  if (explanation.status === "partial" && explanation.error) {
+    lines.push(`  (partial — ${explanation.error})`);
+  }
+  return lines.join("\n");
+}
+
 // ---------------------------------------------------------------------------
 // Server
 // ---------------------------------------------------------------------------
@@ -318,6 +379,21 @@ export function buildServer(deps: McpDeps = realDeps): Server {
         case "wardix_scan": {
           const { verdict, profile } = await scanAndJudge(deps, args);
           const fixes = fixList(verdict);
+          // Task 2.4 — opt-in explanation layer. Additive: with the flag
+          // omitted the response stays byte-identical to pre-2.4 (no model
+          // call, no explanation key). The verdict never changes.
+          let explanation: Explanation | undefined;
+          if (args.explain === true) {
+            const requiredIds = profile.controls
+              .filter((c) => c.requirement === "required")
+              .map((c) => c.id);
+            const localFirst = process.env.WARDIX_EXPLAIN_LOCAL === "1";
+            const explainer = deps.createExplainerChain({
+              local: localFirst,
+              localFirst,
+            });
+            explanation = await explainer.explain(explainerInputFromVerdict(verdict, requiredIds));
+          }
           const text = [
             verdictSummaryText(verdict),
             "",
@@ -326,6 +402,7 @@ export function buildServer(deps: McpDeps = realDeps): Server {
             "",
             fixes.length > 0 ? "How to fix:" : "",
             ...fixes.map((f, i) => `  ${String(i + 1)}. ${f}`),
+            ...(explanation ? ["", explainText(explanation, verdict.findings)] : []),
           ]
             .filter((line) => line !== "")
             .join("\n");
@@ -334,6 +411,7 @@ export function buildServer(deps: McpDeps = realDeps): Server {
             profile: profile.profile,
             verdict,
             fixes,
+            ...(explanation ? { explanation } : {}),
           });
         }
 
