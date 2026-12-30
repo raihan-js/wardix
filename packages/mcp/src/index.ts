@@ -389,7 +389,11 @@ export function buildServer(deps: McpDeps = realDeps): Server {
               .map((c) => c.id);
             const localFirst = process.env.WARDIX_EXPLAIN_LOCAL === "1";
             const explainer = deps.createExplainerChain({
-              local: localFirst,
+              // The local Ollama hop is ALWAYS included (same as the CLI):
+              // the env var reorders (localFirst), it does not control
+              // inclusion — an MCP user whose cloud is down still gets the
+              // local hop that exists. (D2 fix, CTO review 2026-12-30.)
+              local: true,
               localFirst,
             });
             explanation = await explainer.explain(explainerInputFromVerdict(verdict, requiredIds));

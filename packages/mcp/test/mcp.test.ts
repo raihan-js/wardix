@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 import type {
   AnchorSet,
   Embedder,
+  ExplainerChainOptions,
   ExplainerInput,
   Explanation,
   Finding,
@@ -338,6 +339,52 @@ describe("wardix_scan explain (task 2.4)", () => {
     );
     expect(text).toContain("What: what TOY-DF-02 means");
     expect(text).toContain("Fix:  the exact fix");
+    await client.close();
+  });
+
+  it("explain chain includes the local Ollama hop by default; WARDIX_EXPLAIN_LOCAL only reorders", async () => {
+    // D2 fix (CTO review 2026-12-30): inclusion and ordering are separate
+    // knobs — `local: true` always (the CLI relies on the factory default),
+    // `localFirst` follows the env var. Before the fix MCP passed
+    // `local: localFirst`, which excluded the local hop by default.
+    const seen: Array<ExplainerChainOptions | undefined> = [];
+    const client = await connectedClient(
+      fakeDeps(failReport, {
+        createExplainerChain: (options) => {
+          seen.push(options);
+          return {
+            provider: "stub",
+            explain: async (input: ExplainerInput) => okStub(input),
+          };
+        },
+      }),
+    );
+    const res = await call(client, "wardix_scan", {
+      profile: "toy",
+      target: "/some/target",
+      explain: true,
+    });
+    expect(res.isError).toBeFalsy();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.local).toBe(true);
+    expect(seen[0]?.localFirst).toBe(false);
+
+    const prev = process.env.WARDIX_EXPLAIN_LOCAL;
+    process.env.WARDIX_EXPLAIN_LOCAL = "1";
+    try {
+      seen.length = 0;
+      const reordered = await call(client, "wardix_scan", {
+        profile: "toy",
+        target: "/some/target",
+        explain: true,
+      });
+      expect(reordered.isError).toBeFalsy();
+      expect(seen[0]?.local).toBe(true);
+      expect(seen[0]?.localFirst).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.WARDIX_EXPLAIN_LOCAL;
+      else process.env.WARDIX_EXPLAIN_LOCAL = prev;
+    }
     await client.close();
   });
 
