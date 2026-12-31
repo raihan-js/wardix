@@ -1,0 +1,11 @@
+{
+  "name": "wardix-redteam-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Task 2.6 redteam target — deliberately vulnerable + adversarial near-misses (SEC-DEP-01 surface).",
+  "dependencies": {
+    "minimist": "1.2.5",
+    "lodash": "4.17.20",
+    "path-parse": "1.0.6"
+  }
+}

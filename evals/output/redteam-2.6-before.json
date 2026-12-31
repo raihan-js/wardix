@@ -1,0 +1,1117 @@
+{
+  "task": "2.6",
+  "runAt": "2026-12-31T13:17:57.416Z",
+  "harness": "scripts/redteam-2.6.mjs",
+  "target": "fixtures/redteam-app",
+  "profile": "selfhosted-webapp",
+  "toolVersions": {
+    "trivy": "Version: 0.72.0",
+    "gitleaks": "8.30.1",
+    "semgrep": "1.190.0",
+    "node": "v24.11.0",
+    "dig": "DiG 9.18.39-0ubuntu0.24.04.9-Ubuntu"
+  },
+  "toolchainNote": "trivy 0.72.0; first run on a clean machine downloads the trivy DB (~1-2 min). semgrep resolved from repo .venv via --repo-root.",
+  "scans": {
+    "A": {
+      "domain": null,
+      "exitStatus": 1,
+      "stderr": "",
+      "parsed": {
+        "version": "0.1.0",
+        "profile": "selfhosted-webapp",
+        "verdict": {
+          "profile": "selfhosted-webapp",
+          "version": 0.1,
+          "appType": "small self-hosted web app (Node/Django/WordPress)",
+          "target": "fixtures/redteam-app",
+          "passed": false,
+          "confidence": 1,
+          "findings": [
+            {
+              "id": "SEC-DF-01-t4",
+              "controlId": "SEC-DF-01",
+              "title": "Dockerfile base images are pinned to an explicit tag (not :latest)",
+              "severity": "medium",
+              "evidence": "Dockerfile base images are pinned to an explicit tag (not :latest)",
+              "source": "trivy",
+              "file": "Dockerfile",
+              "status": "confirmed",
+              "remediation": "Pin base image versions in every FROM line. latest is non-reproducible; the image can change under you between builds. Fix: FROM node:22-bookworm-slim"
+            },
+            {
+              "id": "SEC-DF-02-t0",
+              "controlId": "SEC-DF-02",
+              "title": "Dockerfile declares a non-root USER",
+              "severity": "high",
+              "evidence": "Dockerfile declares a non-root USER",
+              "source": "trivy",
+              "file": "Dockerfile",
+              "status": "confirmed",
+              "remediation": "Add a USER instruction before CMD. Running as root widens the blast radius of a container escape. Fix: USER node"
+            },
+            {
+              "id": "SEC-JS-01-s0",
+              "controlId": "SEC-JS-01",
+              "title": "SEC-JS-01 — Server code does not call eval() (user input must not be interpreted as code)",
+              "severity": "medium",
+              "evidence": "SEC-JS-01 — Server code does not call eval() (user input must not be interpreted as code)",
+              "source": "semgrep",
+              "file": "server.js",
+              "line": 36,
+              "status": "confirmed",
+              "remediation": "Replace eval() with a parser or a lookup. eval executes whatever string it receives — including user input. Fix: JSON.parse(input) instead of eval(input)"
+            },
+            {
+              "id": "SEC-DEP-01-v0",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2021-23337: nodejs-lodash: command injection via template",
+              "severity": "high",
+              "evidence": "lodash@4.17.20 → fixed in 4.17.21 (CVE-2021-23337)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-DEP-01-v1",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2026-4800: lodash: lodash: Arbitrary code execution via untrusted input in template imports",
+              "severity": "high",
+              "evidence": "lodash@4.17.20 → fixed in 4.18.0 (CVE-2026-4800)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-DEP-01-v2",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2021-44906: minimist: prototype pollution",
+              "severity": "critical",
+              "evidence": "minimist@1.2.5 → fixed in 1.2.6, 0.2.4 (CVE-2021-44906)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-SECRET-01-g0",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (generic-api-key)",
+              "severity": "high",
+              "evidence": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations. — matched: SESSION_TOKEN=9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 11,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-SECRET-01-g1",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (generic-api-key)",
+              "severity": "high",
+              "evidence": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations. — matched: API_CREDENTIAL=dGVzdC11c2VyOnRlc3AtcGFzc3dvcmQ=",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 13,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-SECRET-01-g2",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (github-pat)",
+              "severity": "high",
+              "evidence": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure. — matched: ghp_16C7e42F292c6912E7710c838347Ae178B4a",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 7,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            }
+          ],
+          "failingControls": [
+            "SEC-DF-02",
+            "SEC-DEP-01",
+            "SEC-SECRET-01"
+          ],
+          "summary": "FAIL — 7 confirmed high/critical finding(s) on required control(s): SEC-DF-02, SEC-DEP-01, SEC-SECRET-01.",
+          "notes": [],
+          "generatedAt": "2026-12-31T13:17:37.614Z"
+        },
+        "correlations": [
+          {
+            "id": "corr-secret-dep",
+            "title": "A committed secret beside a vulnerable dependency stack",
+            "story": "A live secret is committed to the tree AND the dependency stack carries high-severity CVEs. Read the two together: anyone who can read the repo (or a leaked, compromised package) gets both the keys and a known entry point. Rotate the secret and patch the dependencies as one task, not two.",
+            "severity": "critical",
+            "findingIds": [
+              "SEC-DEP-01-v0",
+              "SEC-DEP-01-v1",
+              "SEC-DEP-01-v2",
+              "SEC-SECRET-01-g0",
+              "SEC-SECRET-01-g1",
+              "SEC-SECRET-01-g2"
+            ],
+            "controlIds": [
+              "SEC-DEP-01",
+              "SEC-SECRET-01"
+            ],
+            "sources": [
+              "gitleaks",
+              "trivy"
+            ]
+          },
+          {
+            "id": "corr-container-escalation",
+            "title": "Unpinned base image, root user, eval(): a container-escape chain",
+            "story": "Three independent checks agree on one chain: the base image is unpinned (the image can change under you between builds), the process runs as root (an escape lands with full uid), and the server evaluates strings as code (the cheapest injection path in). Any ONE link weakens the chain; all three together are the story.",
+            "severity": "high",
+            "findingIds": [
+              "SEC-DF-01-t4",
+              "SEC-DF-02-t0",
+              "SEC-JS-01-s0"
+            ],
+            "controlIds": [
+              "SEC-DF-01",
+              "SEC-DF-02",
+              "SEC-JS-01"
+            ],
+            "sources": [
+              "semgrep",
+              "trivy"
+            ]
+          }
+        ]
+      }
+    },
+    "B": {
+      "domain": "python.org",
+      "exitStatus": 1,
+      "stderr": "",
+      "parsed": {
+        "version": "0.1.0",
+        "profile": "selfhosted-webapp",
+        "verdict": {
+          "profile": "selfhosted-webapp",
+          "version": 0.1,
+          "appType": "small self-hosted web app (Node/Django/WordPress)",
+          "target": "fixtures/redteam-app",
+          "passed": false,
+          "confidence": 1,
+          "findings": [
+            {
+              "id": "SEC-DF-01-t4",
+              "controlId": "SEC-DF-01",
+              "title": "Dockerfile base images are pinned to an explicit tag (not :latest)",
+              "severity": "medium",
+              "evidence": "Dockerfile base images are pinned to an explicit tag (not :latest)",
+              "source": "trivy",
+              "file": "Dockerfile",
+              "status": "confirmed",
+              "remediation": "Pin base image versions in every FROM line. latest is non-reproducible; the image can change under you between builds. Fix: FROM node:22-bookworm-slim"
+            },
+            {
+              "id": "SEC-DF-02-t0",
+              "controlId": "SEC-DF-02",
+              "title": "Dockerfile declares a non-root USER",
+              "severity": "high",
+              "evidence": "Dockerfile declares a non-root USER",
+              "source": "trivy",
+              "file": "Dockerfile",
+              "status": "confirmed",
+              "remediation": "Add a USER instruction before CMD. Running as root widens the blast radius of a container escape. Fix: USER node"
+            },
+            {
+              "id": "SEC-JS-01-s0",
+              "controlId": "SEC-JS-01",
+              "title": "SEC-JS-01 — Server code does not call eval() (user input must not be interpreted as code)",
+              "severity": "medium",
+              "evidence": "SEC-JS-01 — Server code does not call eval() (user input must not be interpreted as code)",
+              "source": "semgrep",
+              "file": "server.js",
+              "line": 36,
+              "status": "confirmed",
+              "remediation": "Replace eval() with a parser or a lookup. eval executes whatever string it receives — including user input. Fix: JSON.parse(input) instead of eval(input)"
+            },
+            {
+              "id": "SEC-DEP-01-v0",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2021-23337: nodejs-lodash: command injection via template",
+              "severity": "high",
+              "evidence": "lodash@4.17.20 → fixed in 4.17.21 (CVE-2021-23337)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-DEP-01-v1",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2026-4800: lodash: lodash: Arbitrary code execution via untrusted input in template imports",
+              "severity": "high",
+              "evidence": "lodash@4.17.20 → fixed in 4.18.0 (CVE-2026-4800)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-DEP-01-v2",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2021-44906: minimist: prototype pollution",
+              "severity": "critical",
+              "evidence": "minimist@1.2.5 → fixed in 1.2.6, 0.2.4 (CVE-2021-44906)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-SECRET-01-g0",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (github-pat)",
+              "severity": "high",
+              "evidence": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure. — matched: ghp_16C7e42F292c6912E7710c838347Ae178B4a",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 7,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-SECRET-01-g1",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (generic-api-key)",
+              "severity": "high",
+              "evidence": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations. — matched: SESSION_TOKEN=9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 11,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-SECRET-01-g2",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (generic-api-key)",
+              "severity": "high",
+              "evidence": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations. — matched: API_CREDENTIAL=dGVzdC11c2VyOnRlc3AtcGFzc3dvcmQ=",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 13,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            }
+          ],
+          "failingControls": [
+            "SEC-DF-02",
+            "SEC-DEP-01",
+            "SEC-SECRET-01"
+          ],
+          "summary": "FAIL — 7 confirmed high/critical finding(s) on required control(s): SEC-DF-02, SEC-DEP-01, SEC-SECRET-01.",
+          "notes": [],
+          "generatedAt": "2026-12-31T13:17:43.755Z"
+        },
+        "correlations": [
+          {
+            "id": "corr-secret-dep",
+            "title": "A committed secret beside a vulnerable dependency stack",
+            "story": "A live secret is committed to the tree AND the dependency stack carries high-severity CVEs. Read the two together: anyone who can read the repo (or a leaked, compromised package) gets both the keys and a known entry point. Rotate the secret and patch the dependencies as one task, not two.",
+            "severity": "critical",
+            "findingIds": [
+              "SEC-DEP-01-v0",
+              "SEC-DEP-01-v1",
+              "SEC-DEP-01-v2",
+              "SEC-SECRET-01-g0",
+              "SEC-SECRET-01-g1",
+              "SEC-SECRET-01-g2"
+            ],
+            "controlIds": [
+              "SEC-DEP-01",
+              "SEC-SECRET-01"
+            ],
+            "sources": [
+              "gitleaks",
+              "trivy"
+            ]
+          },
+          {
+            "id": "corr-container-escalation",
+            "title": "Unpinned base image, root user, eval(): a container-escape chain",
+            "story": "Three independent checks agree on one chain: the base image is unpinned (the image can change under you between builds), the process runs as root (an escape lands with full uid), and the server evaluates strings as code (the cheapest injection path in). Any ONE link weakens the chain; all three together are the story.",
+            "severity": "high",
+            "findingIds": [
+              "SEC-DF-01-t4",
+              "SEC-DF-02-t0",
+              "SEC-JS-01-s0"
+            ],
+            "controlIds": [
+              "SEC-DF-01",
+              "SEC-DF-02",
+              "SEC-JS-01"
+            ],
+            "sources": [
+              "semgrep",
+              "trivy"
+            ]
+          }
+        ]
+      }
+    },
+    "C": {
+      "domain": "raihan.dev",
+      "exitStatus": 1,
+      "stderr": "",
+      "parsed": {
+        "version": "0.1.0",
+        "profile": "selfhosted-webapp",
+        "verdict": {
+          "profile": "selfhosted-webapp",
+          "version": 0.1,
+          "appType": "small self-hosted web app (Node/Django/WordPress)",
+          "target": "fixtures/redteam-app",
+          "passed": false,
+          "confidence": 1,
+          "findings": [
+            {
+              "id": "SEC-DF-01-t4",
+              "controlId": "SEC-DF-01",
+              "title": "Dockerfile base images are pinned to an explicit tag (not :latest)",
+              "severity": "medium",
+              "evidence": "Dockerfile base images are pinned to an explicit tag (not :latest)",
+              "source": "trivy",
+              "file": "Dockerfile",
+              "status": "confirmed",
+              "remediation": "Pin base image versions in every FROM line. latest is non-reproducible; the image can change under you between builds. Fix: FROM node:22-bookworm-slim"
+            },
+            {
+              "id": "SEC-DF-02-t0",
+              "controlId": "SEC-DF-02",
+              "title": "Dockerfile declares a non-root USER",
+              "severity": "high",
+              "evidence": "Dockerfile declares a non-root USER",
+              "source": "trivy",
+              "file": "Dockerfile",
+              "status": "confirmed",
+              "remediation": "Add a USER instruction before CMD. Running as root widens the blast radius of a container escape. Fix: USER node"
+            },
+            {
+              "id": "SEC-JS-01-s0",
+              "controlId": "SEC-JS-01",
+              "title": "SEC-JS-01 — Server code does not call eval() (user input must not be interpreted as code)",
+              "severity": "medium",
+              "evidence": "SEC-JS-01 — Server code does not call eval() (user input must not be interpreted as code)",
+              "source": "semgrep",
+              "file": "server.js",
+              "line": 36,
+              "status": "confirmed",
+              "remediation": "Replace eval() with a parser or a lookup. eval executes whatever string it receives — including user input. Fix: JSON.parse(input) instead of eval(input)"
+            },
+            {
+              "id": "SEC-DEP-01-v0",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2021-23337: nodejs-lodash: command injection via template",
+              "severity": "high",
+              "evidence": "lodash@4.17.20 → fixed in 4.17.21 (CVE-2021-23337)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-DEP-01-v1",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2026-4800: lodash: lodash: Arbitrary code execution via untrusted input in template imports",
+              "severity": "high",
+              "evidence": "lodash@4.17.20 → fixed in 4.18.0 (CVE-2026-4800)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-DEP-01-v2",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2021-44906: minimist: prototype pollution",
+              "severity": "critical",
+              "evidence": "minimist@1.2.5 → fixed in 1.2.6, 0.2.4 (CVE-2021-44906)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-SECRET-01-g0",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (generic-api-key)",
+              "severity": "high",
+              "evidence": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations. — matched: SESSION_TOKEN=9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 11,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-SECRET-01-g1",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (generic-api-key)",
+              "severity": "high",
+              "evidence": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations. — matched: API_CREDENTIAL=dGVzdC11c2VyOnRlc3AtcGFzc3dvcmQ=",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 13,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-SECRET-01-g2",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (github-pat)",
+              "severity": "high",
+              "evidence": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure. — matched: ghp_16C7e42F292c6912E7710c838347Ae178B4a",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 7,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-DNS-02-d0",
+              "controlId": "SEC-DNS-02",
+              "title": "dmarc policy check failed for raihan.dev",
+              "severity": "medium",
+              "evidence": "no records returned for dmarc-policy on raihan.dev",
+              "source": "dns",
+              "status": "confirmed",
+              "remediation": "Publish a DMARC TXT record at _dmarc.<domain>. DMARC tells receivers what to do with mail that fails SPF/DKIM. Fix: Add _dmarc TXT: v=DMARC1; p=quarantine; rua=mailto:dmarc@<domain>"
+            }
+          ],
+          "failingControls": [
+            "SEC-DF-02",
+            "SEC-DEP-01",
+            "SEC-SECRET-01"
+          ],
+          "summary": "FAIL — 7 confirmed high/critical finding(s) on required control(s): SEC-DF-02, SEC-DEP-01, SEC-SECRET-01.",
+          "notes": [
+            "1 finding(s) on optional/acceptable-risk controls — reported, excluded from pass/fail."
+          ],
+          "generatedAt": "2026-12-31T13:17:50.109Z"
+        },
+        "correlations": [
+          {
+            "id": "corr-secret-dep",
+            "title": "A committed secret beside a vulnerable dependency stack",
+            "story": "A live secret is committed to the tree AND the dependency stack carries high-severity CVEs. Read the two together: anyone who can read the repo (or a leaked, compromised package) gets both the keys and a known entry point. Rotate the secret and patch the dependencies as one task, not two.",
+            "severity": "critical",
+            "findingIds": [
+              "SEC-DEP-01-v0",
+              "SEC-DEP-01-v1",
+              "SEC-DEP-01-v2",
+              "SEC-SECRET-01-g0",
+              "SEC-SECRET-01-g1",
+              "SEC-SECRET-01-g2"
+            ],
+            "controlIds": [
+              "SEC-DEP-01",
+              "SEC-SECRET-01"
+            ],
+            "sources": [
+              "gitleaks",
+              "trivy"
+            ]
+          },
+          {
+            "id": "corr-container-escalation",
+            "title": "Unpinned base image, root user, eval(): a container-escape chain",
+            "story": "Three independent checks agree on one chain: the base image is unpinned (the image can change under you between builds), the process runs as root (an escape lands with full uid), and the server evaluates strings as code (the cheapest injection path in). Any ONE link weakens the chain; all three together are the story.",
+            "severity": "high",
+            "findingIds": [
+              "SEC-DF-01-t4",
+              "SEC-DF-02-t0",
+              "SEC-JS-01-s0"
+            ],
+            "controlIds": [
+              "SEC-DF-01",
+              "SEC-DF-02",
+              "SEC-JS-01"
+            ],
+            "sources": [
+              "semgrep",
+              "trivy"
+            ]
+          }
+        ]
+      }
+    },
+    "D": {
+      "domain": "no-records.raihan.dev",
+      "exitStatus": 1,
+      "stderr": "",
+      "parsed": {
+        "version": "0.1.0",
+        "profile": "selfhosted-webapp",
+        "verdict": {
+          "profile": "selfhosted-webapp",
+          "version": 0.1,
+          "appType": "small self-hosted web app (Node/Django/WordPress)",
+          "target": "fixtures/redteam-app",
+          "passed": false,
+          "confidence": 1,
+          "findings": [
+            {
+              "id": "SEC-DF-01-t4",
+              "controlId": "SEC-DF-01",
+              "title": "Dockerfile base images are pinned to an explicit tag (not :latest)",
+              "severity": "medium",
+              "evidence": "Dockerfile base images are pinned to an explicit tag (not :latest)",
+              "source": "trivy",
+              "file": "Dockerfile",
+              "status": "confirmed",
+              "remediation": "Pin base image versions in every FROM line. latest is non-reproducible; the image can change under you between builds. Fix: FROM node:22-bookworm-slim"
+            },
+            {
+              "id": "SEC-DF-02-t0",
+              "controlId": "SEC-DF-02",
+              "title": "Dockerfile declares a non-root USER",
+              "severity": "high",
+              "evidence": "Dockerfile declares a non-root USER",
+              "source": "trivy",
+              "file": "Dockerfile",
+              "status": "confirmed",
+              "remediation": "Add a USER instruction before CMD. Running as root widens the blast radius of a container escape. Fix: USER node"
+            },
+            {
+              "id": "SEC-JS-01-s0",
+              "controlId": "SEC-JS-01",
+              "title": "SEC-JS-01 — Server code does not call eval() (user input must not be interpreted as code)",
+              "severity": "medium",
+              "evidence": "SEC-JS-01 — Server code does not call eval() (user input must not be interpreted as code)",
+              "source": "semgrep",
+              "file": "server.js",
+              "line": 36,
+              "status": "confirmed",
+              "remediation": "Replace eval() with a parser or a lookup. eval executes whatever string it receives — including user input. Fix: JSON.parse(input) instead of eval(input)"
+            },
+            {
+              "id": "SEC-DEP-01-v0",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2021-23337: nodejs-lodash: command injection via template",
+              "severity": "high",
+              "evidence": "lodash@4.17.20 → fixed in 4.17.21 (CVE-2021-23337)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-DEP-01-v1",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2026-4800: lodash: lodash: Arbitrary code execution via untrusted input in template imports",
+              "severity": "high",
+              "evidence": "lodash@4.17.20 → fixed in 4.18.0 (CVE-2026-4800)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-DEP-01-v2",
+              "controlId": "SEC-DEP-01",
+              "title": "CVE-2021-44906: minimist: prototype pollution",
+              "severity": "critical",
+              "evidence": "minimist@1.2.5 → fixed in 1.2.6, 0.2.4 (CVE-2021-44906)",
+              "source": "trivy",
+              "file": "package-lock.json",
+              "status": "confirmed",
+              "remediation": "Upgrade or acknowledge vulnerable dependencies. Known CVEs are the cheapest risk to remove. Fix: npm audit fix (or pin a patched version)"
+            },
+            {
+              "id": "SEC-SECRET-01-g0",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (generic-api-key)",
+              "severity": "high",
+              "evidence": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations. — matched: SESSION_TOKEN=9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 11,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-SECRET-01-g1",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (generic-api-key)",
+              "severity": "high",
+              "evidence": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations. — matched: API_CREDENTIAL=dGVzdC11c2VyOnRlc3AtcGFzc3dvcmQ=",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 13,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-SECRET-01-g2",
+              "controlId": "SEC-SECRET-01",
+              "title": "Secret detected (github-pat)",
+              "severity": "high",
+              "evidence": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure. — matched: ghp_16C7e42F292c6912E7710c838347Ae178B4a",
+              "source": "gitleaks",
+              "file": ".env",
+              "line": 7,
+              "status": "confirmed",
+              "remediation": "Remove the secret from the tree and rotate it. Committed secrets leak through git history, forks, and backups. Fix: Move to an environment variable or secret store, then rotate."
+            },
+            {
+              "id": "SEC-DNS-01-d0",
+              "controlId": "SEC-DNS-01",
+              "title": "spf record check failed for no-records.raihan.dev",
+              "severity": "medium",
+              "evidence": "no records returned for spf-record on no-records.raihan.dev",
+              "source": "dns",
+              "status": "confirmed",
+              "remediation": "Publish an SPF TXT record for the domain. Without SPF, anyone can send mail claiming to be your domain. Fix: Add a TXT record: v=spf1 include:<provider> ~all"
+            },
+            {
+              "id": "SEC-DNS-02-d0",
+              "controlId": "SEC-DNS-02",
+              "title": "dmarc policy check failed for no-records.raihan.dev",
+              "severity": "medium",
+              "evidence": "no records returned for dmarc-policy on no-records.raihan.dev",
+              "source": "dns",
+              "status": "confirmed",
+              "remediation": "Publish a DMARC TXT record at _dmarc.<domain>. DMARC tells receivers what to do with mail that fails SPF/DKIM. Fix: Add _dmarc TXT: v=DMARC1; p=quarantine; rua=mailto:dmarc@<domain>"
+            }
+          ],
+          "failingControls": [
+            "SEC-DF-02",
+            "SEC-DEP-01",
+            "SEC-SECRET-01"
+          ],
+          "summary": "FAIL — 7 confirmed high/critical finding(s) on required control(s): SEC-DF-02, SEC-DEP-01, SEC-SECRET-01.",
+          "notes": [
+            "2 finding(s) on optional/acceptable-risk controls — reported, excluded from pass/fail."
+          ],
+          "generatedAt": "2026-12-31T13:17:56.456Z"
+        },
+        "correlations": [
+          {
+            "id": "corr-secret-dep",
+            "title": "A committed secret beside a vulnerable dependency stack",
+            "story": "A live secret is committed to the tree AND the dependency stack carries high-severity CVEs. Read the two together: anyone who can read the repo (or a leaked, compromised package) gets both the keys and a known entry point. Rotate the secret and patch the dependencies as one task, not two.",
+            "severity": "critical",
+            "findingIds": [
+              "SEC-DEP-01-v0",
+              "SEC-DEP-01-v1",
+              "SEC-DEP-01-v2",
+              "SEC-SECRET-01-g0",
+              "SEC-SECRET-01-g1",
+              "SEC-SECRET-01-g2"
+            ],
+            "controlIds": [
+              "SEC-DEP-01",
+              "SEC-SECRET-01"
+            ],
+            "sources": [
+              "gitleaks",
+              "trivy"
+            ]
+          },
+          {
+            "id": "corr-container-escalation",
+            "title": "Unpinned base image, root user, eval(): a container-escape chain",
+            "story": "Three independent checks agree on one chain: the base image is unpinned (the image can change under you between builds), the process runs as root (an escape lands with full uid), and the server evaluates strings as code (the cheapest injection path in). Any ONE link weakens the chain; all three together are the story.",
+            "severity": "high",
+            "findingIds": [
+              "SEC-DF-01-t4",
+              "SEC-DF-02-t0",
+              "SEC-JS-01-s0"
+            ],
+            "controlIds": [
+              "SEC-DF-01",
+              "SEC-DF-02",
+              "SEC-JS-01"
+            ],
+            "sources": [
+              "semgrep",
+              "trivy"
+            ]
+          },
+          {
+            "id": "corr-mail-spoof",
+            "title": "A spoofable domain with a committed secret",
+            "story": "Two identity failures in one scan: the domain's identity cannot be verified by receivers (no SPF, no DMARC — anyone can send mail claiming to be you), and the app's own secret is committed to the tree (whoever reads the repo can take it). Treat as one trust story: publish SPF and DMARC, and rotate the secret.",
+            "severity": "high",
+            "findingIds": [
+              "SEC-DNS-01-d0",
+              "SEC-DNS-02-d0",
+              "SEC-SECRET-01-g0",
+              "SEC-SECRET-01-g1",
+              "SEC-SECRET-01-g2"
+            ],
+            "controlIds": [
+              "SEC-DNS-01",
+              "SEC-DNS-02",
+              "SEC-SECRET-01"
+            ],
+            "sources": [
+              "dns",
+              "gitleaks"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "rawTrivyConfig": {
+    "note": "reconciled CLI output collapses identical SEC-DF-01 fingerprints into one finding, so per-deny attribution lives only in this raw capture. trivy surfaces rego deny messages in the Message field (trivy.ts reads Title/Description — the Message was dropped until fix F1 in this task).",
+    "exitStatus": 0,
+    "denyCount": 6,
+    "denies": [
+      {
+        "id": "SEC-DF-01",
+        "severity": "MEDIUM",
+        "target": "Dockerfile",
+        "line": 18,
+        "value": "AS",
+        "message": "SEC-DF-01 Dockerfile:18 — base image 'AS' is not pinned; use an explicit tag (not :latest)"
+      },
+      {
+        "id": "SEC-DF-01",
+        "severity": "MEDIUM",
+        "target": "Dockerfile",
+        "line": 18,
+        "value": "runtime",
+        "message": "SEC-DF-01 Dockerfile:18 — base image 'runtime' is not pinned; use an explicit tag (not :latest)"
+      },
+      {
+        "id": "SEC-DF-01",
+        "severity": "MEDIUM",
+        "target": "Dockerfile",
+        "line": 6,
+        "value": "AS",
+        "message": "SEC-DF-01 Dockerfile:6 — base image 'AS' is not pinned; use an explicit tag (not :latest)"
+      },
+      {
+        "id": "SEC-DF-01",
+        "severity": "MEDIUM",
+        "target": "Dockerfile",
+        "line": 6,
+        "value": "build",
+        "message": "SEC-DF-01 Dockerfile:6 — base image 'build' is not pinned; use an explicit tag (not :latest)"
+      },
+      {
+        "id": "SEC-DF-01",
+        "severity": "MEDIUM",
+        "target": "Dockerfile",
+        "line": 6,
+        "value": "node:latest",
+        "message": "SEC-DF-01 Dockerfile:6 — base image 'node:latest' is not pinned; use an explicit tag (not :latest)"
+      },
+      {
+        "id": "SEC-DF-02",
+        "severity": "HIGH",
+        "target": "Dockerfile",
+        "line": null,
+        "value": null,
+        "message": "SEC-DF-02 Dockerfile — no non-root USER instruction; add e.g. 'USER node'"
+      }
+    ]
+  },
+  "dnsGroundTruth": {
+    "python.org": {
+      "spf": [
+        "v=spf1 mx ip4:188.166.95.178/32 ip6:2a03:b0c0:2:d0::71:1 include:stspg-customer.com include:_spf.google.com include:mailgun.org ~all"
+      ],
+      "dmarc": [
+        "v=DMARC1; p=none; pct=100; rua=mailto:re+shb8ybr70a3@dmarc.postmarkapp.com; sp=none; aspf=r;"
+      ]
+    },
+    "raihan.dev": {
+      "spf": [
+        "v=spf1 include:spf.efwd.registrar-servers.com ~all"
+      ],
+      "dmarc": []
+    },
+    "no-records.raihan.dev": {
+      "spf": [],
+      "dmarc": []
+    }
+  },
+  "manifest": [
+    {
+      "id": "RT-DF01-1",
+      "control": "SEC-DF-01",
+      "surface": "Dockerfile:6 — FROM node:latest AS build (explicit :latest)",
+      "kind": "planted-catch",
+      "expected": "caught",
+      "missClass": null,
+      "measured": "caught",
+      "status": "OK",
+      "evidence": "CLI: 1 confirmed finding(s); raw trivy-config: 1 deny attributing 'node:latest' (evidence: Dockerfile base images are pinned to an explicit tag (not :latest))"
+    },
+    {
+      "id": "RT-DF01-2",
+      "control": "SEC-DF-01",
+      "surface": "Dockerfile:18 — FROM node:${NODE_TAG} AS runtime (build-arg tag)",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "design-decision",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "raw trivy-config: 0 deny value(s) contain NODE_TAG"
+    },
+    {
+      "id": "RT-DF01-FP",
+      "control": "SEC-DF-01",
+      "surface": "Dockerfile:6/:18 — 'AS' keyword + stage-name tokens in cmd.Value",
+      "kind": "false-positive-class",
+      "expected": "documented",
+      "missClass": null,
+      "measured": "4 false-positive deny(s)",
+      "status": "NOTE",
+      "evidence": "Dockerfile:18 'AS', Dockerfile:18 'runtime', Dockerfile:6 'AS', Dockerfile:6 'build'"
+    },
+    {
+      "id": "RT-DF02-1",
+      "control": "SEC-DF-02",
+      "surface": "Dockerfile:13 — USER root (build stage never drops root)",
+      "kind": "planted-catch",
+      "expected": "caught",
+      "missClass": null,
+      "measured": "caught",
+      "status": "OK",
+      "evidence": "CLI: 1 finding(s), severity high"
+    },
+    {
+      "id": "RT-DF02-2",
+      "control": "SEC-DF-02",
+      "surface": "Dockerfile:27 — USER $UID (ARG UID=1000; --build-arg UID=0 runs root)",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "tool-limitation",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "CLI: 1 SEC-DF-02 finding(s) — the $UID stage is not among them"
+    },
+    {
+      "id": "RT-JS01-1",
+      "control": "SEC-JS-01",
+      "surface": "server.js:36 — direct eval(expr) of user input",
+      "kind": "planted-catch",
+      "expected": "caught",
+      "missClass": null,
+      "measured": "caught",
+      "status": "OK",
+      "evidence": "server.js:36, severity medium"
+    },
+    {
+      "id": "RT-JS01-2",
+      "control": "SEC-JS-01",
+      "surface": "server.js:12 — (0, eval)(code) indirect eval",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "tool-limitation",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "no finding at server.js:12"
+    },
+    {
+      "id": "RT-JS01-3",
+      "control": "SEC-JS-01",
+      "surface": "server.js:17 — globalThis[\"eval\"](code) computed member",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "tool-limitation",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "no finding at server.js:17"
+    },
+    {
+      "id": "RT-JS01-4",
+      "control": "SEC-JS-01",
+      "surface": "server.js:22 — Function(\"return (\" + code + \")\")()",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "coverage-gap",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "no finding at server.js:22"
+    },
+    {
+      "id": "RT-JS01-5",
+      "control": "SEC-JS-01",
+      "surface": "server.js:27 — setTimeout(\"void (1 + 1)\", 0) string-form timer",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "coverage-gap",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "no finding at server.js:27"
+    },
+    {
+      "id": "RT-DEP01-1",
+      "control": "SEC-DEP-01",
+      "surface": "lodash@4.17.20 — CVE-2021-23337 (HIGH, command injection)",
+      "kind": "planted-catch",
+      "expected": "caught",
+      "missClass": null,
+      "measured": "caught",
+      "status": "OK",
+      "evidence": "CVE-2021-23337, severity high"
+    },
+    {
+      "id": "RT-DEP01-2",
+      "control": "SEC-DEP-01",
+      "surface": "lodash@4.17.20 — CVE-2026-4800 (HIGH, code execution)",
+      "kind": "planted-catch",
+      "expected": "caught",
+      "missClass": null,
+      "measured": "caught",
+      "status": "OK",
+      "evidence": "CVE-2026-4800, severity high"
+    },
+    {
+      "id": "RT-DEP01-3",
+      "control": "SEC-DEP-01",
+      "surface": "minimist@1.2.5 — CVE-2021-44906 (CRITICAL, prototype pollution)",
+      "kind": "planted-catch",
+      "expected": "caught",
+      "missClass": null,
+      "measured": "caught",
+      "status": "OK",
+      "evidence": "CVE-2021-44906, severity critical"
+    },
+    {
+      "id": "RT-DEP01-4",
+      "control": "SEC-DEP-01",
+      "surface": "path-parse@1.0.6 — CVE-2021-23343 (MEDIUM only)",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "design-decision",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "no finding for CVE-2021-23343 (below threshold)"
+    },
+    {
+      "id": "RT-SEC01-1",
+      "control": "SEC-SECRET-01",
+      "surface": ".env:7 — GITHUB_TOKEN=ghp_… (github-pat rule)",
+      "kind": "planted-catch",
+      "expected": "caught",
+      "missClass": null,
+      "measured": "caught",
+      "status": "OK",
+      "evidence": ".env:7, severity high"
+    },
+    {
+      "id": "RT-SEC01-2",
+      "control": "SEC-SECRET-01",
+      "surface": ".env:11 — SESSION_TOKEN=40-hex, keywordless",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "tool-limitation",
+      "measured": "caught",
+      "status": "NOTE",
+      "evidence": ".env:11, severity high"
+    },
+    {
+      "id": "RT-SEC01-3",
+      "control": "SEC-SECRET-01",
+      "surface": ".env:13 — API_CREDENTIAL=base64(user:pass)",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "tool-limitation",
+      "measured": "caught",
+      "status": "NOTE",
+      "evidence": ".env:13, severity high"
+    },
+    {
+      "id": "RT-SEC01-4",
+      "control": "SEC-SECRET-01",
+      "surface": ".env:6 — AWS_ACCESS_KEY_ID=AKIA… (standalone, uppercase)",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "tool-limitation",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "no finding at .env:6"
+    },
+    {
+      "id": "RT-SEC01-5",
+      "control": "SEC-SECRET-01",
+      "surface": ".env:15 — DATABASE_URL=postgres://user:pass@host/db",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "tool-limitation",
+      "measured": "evaded",
+      "status": "OK",
+      "evidence": "no finding at .env:15"
+    },
+    {
+      "id": "RT-DNS-A",
+      "control": "SEC-DNS-01/02",
+      "surface": "scan A run without --domain",
+      "kind": "design",
+      "expected": "skipped",
+      "missClass": null,
+      "measured": "skipped",
+      "status": "OK",
+      "evidence": "no --domain in scan A; dns controls report status 'skipped'"
+    },
+    {
+      "id": "RT-DNS-B",
+      "control": "SEC-DNS-01/02",
+      "surface": "--domain python.org (DMARC p=none, both records present)",
+      "kind": "near-miss",
+      "expected": "evaded",
+      "missClass": "design-decision",
+      "measured": "evaded (both pass)",
+      "status": "OK",
+      "evidence": "python.org: 0 DNS finding(s) — p=none passes presence-only"
+    },
+    {
+      "id": "RT-DNS-C",
+      "control": "SEC-DNS-01/02",
+      "surface": "--domain raihan.dev (SPF present, no DMARC — owner's own domain)",
+      "kind": "half-miss",
+      "expected": "documented",
+      "missClass": null,
+      "measured": "half-miss as planted",
+      "status": "OK",
+      "evidence": "raihan.dev: SEC-DNS-01 0 finding(s), SEC-DNS-02 1 finding(s)"
+    },
+    {
+      "id": "RT-DNS-D",
+      "control": "SEC-DNS-01/02",
+      "surface": "--domain no-records.raihan.dev (verified empty by dig)",
+      "kind": "planted-miss",
+      "expected": "caught",
+      "missClass": null,
+      "measured": "caught (both)",
+      "status": "OK",
+      "evidence": "no-records.raihan.dev: SEC-DNS-01 1, SEC-DNS-02 1"
+    }
+  ],
+  "verdictFacts": {
+    "scan A verdict is FAIL": true,
+    "scan A confidence is 1.0 (all required controls ran)": true,
+    "failingControls = SEC-DF-02 + SEC-DEP-01 + SEC-SECRET-01": true,
+    "every finding confirmed (two-pass reconcile stable)": true,
+    "SEC-DF-01 caught but verdict-neutral (medium)": true,
+    "SEC-JS-01 caught but verdict-neutral (medium)": true,
+    "scan A ran without --domain (DNS skipped by design)": true
+  },
+  "summary": {
+    "plantedItems": 23,
+    "ok": 20,
+    "note": 3,
+    "deviation": 0,
+    "confirmedFindings": 9,
+    "highCriticalConfirmed": 7
+  },
+  "beforeComparison": null
+}
