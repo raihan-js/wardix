@@ -25,6 +25,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 //   input.Stages[].Commands[] with { Cmd (lowercase), Value[], StartLine, ... }
 // OPA gotcha (probed 2026-12-24): sprintf() with ZERO arguments yields no
 // result — use a plain string for argument-free messages.
+// Value[0] not Value[_] (probed 2026-12-31, trivy 0.72.0): cmd.Value holds
+// ["<image>", "AS", "<stage>"] for `FROM img AS stage` — iterating every
+// element denied the AS keyword and stage names as unpinned images (4 FP
+// denies on the redteam fixture). `--platform` flags live in a separate
+// field, so Value[0] is always the image reference.
 // ---------------------------------------------------------------------------
 
 const RULE_KINDS = {
@@ -49,7 +54,7 @@ deny[msg] {
     stage := input.Stages[_]
     cmd := stage.Commands[_]
     cmd.Cmd == "from"
-    value := cmd.Value[_]
+    value := cmd.Value[0]
     not pinned_image(value)
     msg := sprintf("__ID_PLAIN__ Dockerfile:%d — base image '%s' is not pinned; use an explicit tag (not :latest)", [cmd.StartLine, value])
 }

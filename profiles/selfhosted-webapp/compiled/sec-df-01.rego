@@ -17,7 +17,7 @@ deny[msg] {
     stage := input.Stages[_]
     cmd := stage.Commands[_]
     cmd.Cmd == "from"
-    value := cmd.Value[_]
+    value := cmd.Value[0]
     not pinned_image(value)
     msg := sprintf("SEC-DF-01 Dockerfile:%d — base image '%s' is not pinned; use an explicit tag (not :latest)", [cmd.StartLine, value])
 }

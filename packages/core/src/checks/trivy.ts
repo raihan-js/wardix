@@ -38,6 +38,10 @@ interface TrivyMisconfiguration {
   Title?: string;
   Severity?: string;
   Description?: string;
+  /** trivy 0.72.0 puts custom rego deny messages here (e.g. "SEC-DF-01
+   *  Dockerfile:6 — base image 'node:latest' is not pinned; …"). Carrying it
+   *  into evidence preserves the line + offending value the rule reported. */
+  Message?: string;
   Resolution?: string;
   CauseMetadata?: { StartLine?: number; EndLine?: number; Code?: { Lines?: string[] } };
 }
@@ -136,7 +140,7 @@ export async function runTrivyConfigGroup(
       controlId: control.id,
       title: mis.Title ?? `${control.id}: ${control.statement}`,
       severity: mapTrivySeverity(mis.Severity),
-      evidence: mis.Description ?? mis.Title ?? control.check.pass_criteria,
+      evidence: mis.Message ?? mis.Description ?? mis.Title ?? control.check.pass_criteria,
       source: "trivy",
       file: target,
       line: mis.CauseMetadata?.StartLine,
