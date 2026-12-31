@@ -157,6 +157,9 @@ export const ScanConfigSchema = z.object({
    * ("packages/core/test" excludes that subtree). Findings without a file
    * location are never excluded. Test data (fixtures, planted secrets) is
    * the common use case; the profile owner edits this data to tune.
+   * Matching is relative to the scan target (task 2.5): a scan aimed at an
+   * excluded directory keeps its own findings — the exclusion is for
+   * dogfood scans of a bigger tree, not for scans aimed at the test data.
    */
   exclude: z.array(z.string().min(1)).optional(),
 });

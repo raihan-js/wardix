@@ -11,12 +11,22 @@
 // {RuleID, Description, StartLine, EndLine, Match, Secret, File, Fingerprint}.
 // gitleaks reports no severity → the control's `severity` field decides
 // (engine default "medium"; see CheckSchema.severity).
+//
+// Coordinate fact (verified 2026-12-31, gitleaks 8.30.1): File comes back in
+// whatever coordinate system --source was given — absolute when the source
+// is absolute, CWD-relative when it is relative. The runner normalises it
+// to target-relative at the source (toolFileToTarget, exclude.ts) so the
+// exclusion matcher, correlation engine, and reports all see one coordinate
+// system. Without this, a relative-target scan double-counts the target
+// prefix and scan.exclude silently drops the control's own findings (task
+// 2.5 demo regression).
 
 import { readFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Control } from "../profile/schema";
 import type { Finding } from "../types";
+import { toolFileToTarget } from "./exclude";
 import { splitCommand, substitute } from "./spawn";
 import type { ControlRunResult, Executor, ScanContext } from "./types";
 
@@ -113,7 +123,8 @@ export async function runGitleaksControl(
     severity,
     evidence: `${leak.Description ?? "secret found"} — matched: ${leak.Match ?? "?"}`,
     source: "gitleaks",
-    file: leak.File,
+    // Normalised to target-relative coordinates at the source (see header).
+    file: toolFileToTarget(leak.File, ctx.target),
     line: leak.StartLine,
     status: "confirmed",
     remediation: `${control.remediation.what} ${control.remediation.why} Fix: ${control.remediation.exact_fix}`,

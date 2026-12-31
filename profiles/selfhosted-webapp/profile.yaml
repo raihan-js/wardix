@@ -16,7 +16,10 @@ app_type: "small self-hosted web app (Node/Django/WordPress)"
 # eval() call, and canned secret-scan reports). Excluding it here keeps the
 # repo's own profile scan honest: every finding that remains is product code.
 # Entries match a whole path segment at any depth or a path prefix (see
-# packages/core/src/checks/exclude.ts). Tune by editing this data.
+# packages/core/src/checks/exclude.ts). Matching is relative to the scan
+# target (task 2.5): scanning fixtures/ directly keeps its own findings —
+# the exclusion is for dogfood, not for scans aimed at the test data.
+# Tune by editing this data.
 scan:
   exclude:
     - fixtures

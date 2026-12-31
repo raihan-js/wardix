@@ -1,10 +1,11 @@
 // Task 1.8 (dogfood) — scan.exclude matcher unit tests. The matcher is the
 // engine-level, tool-agnostic filter that keeps test data (fixtures, planted
 // secrets) out of the repo's own profile scan. Pure path logic; the pipeline
-// wiring is covered in runProfile.test.ts.
+// wiring is covered in runProfile.test.ts. toolFileToTarget (task 2.5)
+// normalises tool-reported paths to target-relative coordinates.
 
 import { describe, expect, it } from "vitest";
-import { normalizePath, pathIsExcluded } from "../../src/checks/exclude";
+import { normalizePath, pathIsExcluded, toolFileToTarget } from "../../src/checks/exclude";
 
 describe("normalizePath", () => {
   it("normalises separators and redundant prefixes/suffixes", () => {
@@ -65,5 +66,51 @@ describe("pathIsExcluded", () => {
   it("ignores empty entries", () => {
     expect(pathIsExcluded("fixtures/a", ["", "fixtures"])).toBe(true);
     expect(pathIsExcluded("src/a.ts", [""])).toBe(false);
+  });
+});
+
+describe("toolFileToTarget (task 2.5 coordinate fix)", () => {
+  // The helper must be CWD-independent in its assertions: relative inputs
+  // resolve against process.cwd() on BOTH sides, so the inside/outside
+  // outcome does not depend on where the tests run.
+
+  it("expresses an absolute path inside the target as target-relative", () => {
+    expect(toolFileToTarget("/repo/fixtures/x/.env", "/repo/fixtures/x")).toBe(".env");
+    expect(toolFileToTarget("/repo/fixtures/x/sub/deep.lock", "/repo/fixtures/x")).toBe(
+      "sub/deep.lock",
+    );
+  });
+
+  it("keeps an absolute path outside the target unchanged", () => {
+    expect(toolFileToTarget("/repo/other/x.lock", "/repo/fixtures/x")).toBe("/repo/other/x.lock");
+  });
+
+  it("resolves a CWD-relative path against the CWD, not the target (the 2.5 bug)", () => {
+    // gitleaks/semgrep shape: relative target "fixtures/secret-dep-app",
+    // tool reports "fixtures/secret-dep-app/.env". Resolving the file
+    // against the TARGET double-counts the prefix and the finding looks
+    // like it lives under fixtures/ again; resolving against the CWD puts
+    // it inside the target at ".env".
+    expect(toolFileToTarget("fixtures/secret-dep-app/.env", "fixtures/secret-dep-app")).toBe(
+      ".env",
+    );
+  });
+
+  it("keeps a CWD-relative path outside the target unchanged", () => {
+    expect(toolFileToTarget("other/x.lock", "fixtures/x")).toBe("other/x.lock");
+  });
+
+  it("leaves already target-relative paths untouched (trivy shape)", () => {
+    expect(toolFileToTarget("package-lock.json", "/scan/target")).toBe("package-lock.json");
+    expect(toolFileToTarget("sub/x.lock", "fixtures/x")).toBe("sub/x.lock");
+  });
+
+  it("passes undefined and empty strings through (unlocatable findings stay unlocatable)", () => {
+    expect(toolFileToTarget(undefined, "/t")).toBeUndefined();
+    expect(toolFileToTarget("", "/t")).toBe("");
+  });
+
+  it("treats a file equal to the target as unchanged", () => {
+    expect(toolFileToTarget("/repo/fixtures/x", "/repo/fixtures/x")).toBe("/repo/fixtures/x");
   });
 });

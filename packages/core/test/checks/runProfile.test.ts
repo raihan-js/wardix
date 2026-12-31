@@ -314,4 +314,58 @@ describe("runProfile scan.exclude", () => {
     expect(result?.findings).toHaveLength(3);
     expect(result?.detail).toBeUndefined();
   });
+
+  // Task 2.5 (correlate-demos demo (b) missed on this): tools disagree
+  // about path coordinates — gitleaks reports ABSOLUTE paths (whatever
+  // --source resolved to), trivy reports target-relative ones. The central
+  // matcher resolves every finding's file against the scan target first, so
+  // a direct scan of an excluded directory keeps its own findings (they are
+  // the point of the scan), while dogfood exclusions still drop.
+  it("matches exclusions relative to the scan target", async () => {
+    const profile = profileWithExclude();
+    const vuln = (id: string, title: string) => ({
+      VulnerabilityID: id,
+      Title: title,
+      PkgName: "p",
+      InstalledVersion: "1.0.0",
+      FixedVersion: "1.0.1",
+      Severity: "HIGH",
+    });
+    const exec: Executor = async (): Promise<ToolResult> => ({
+      exitCode: 0,
+      stdout: JSON.stringify({
+        Results: [
+          // Absolute path INSIDE the target (gitleaks shape): kept.
+          {
+            Target: "/repo/fixtures/secret-dep-app/.env",
+            Vulnerabilities: [vuln("CVE-TGT-0001", "Inside the target")],
+          },
+          // Absolute path OUTSIDE the target, under fixtures/: dropped.
+          {
+            Target: "/repo/other/fixtures/x.lock",
+            Vulnerabilities: [vuln("CVE-TGT-0002", "Outside the target")],
+          },
+          // Relative path with a fixtures segment INSIDE the target: the
+          // nested fixtures/ is still test data — dropped.
+          {
+            Target: "fixtures/nested.lock",
+            Vulnerabilities: [vuln("CVE-TGT-0003", "Nested fixtures")],
+          },
+        ],
+      }),
+      stderr: "",
+      durationMs: 1,
+    });
+
+    const report = await runProfile(
+      profile,
+      { target: "/repo/fixtures/secret-dep-app", profileDir: "/p" },
+      { executor: exec },
+    );
+
+    const result = report.results.find((r) => r.controlId === "SEC-DEP-01");
+    expect(result?.findings.map((f) => f.title)).toEqual(["CVE-TGT-0001: Inside the target"]);
+    expect(result?.findings.every((f) => f.status === "confirmed")).toBe(true);
+    expect(result?.detail).toContain("2 finding(s) excluded by scan.exclude");
+  });
 });

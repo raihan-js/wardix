@@ -17,7 +17,7 @@
 import type { Profile } from "../profile/schema";
 import type { Finding } from "../types";
 import { runDnsControl } from "./dns";
-import { pathIsExcluded } from "./exclude";
+import { pathIsExcluded, toolFileToTarget } from "./exclude";
 import { runGitleaksControl } from "./gitleaks";
 import { runOsvControl } from "./osv";
 import { runSemgrepGroup } from "./semgrep";
@@ -51,8 +51,8 @@ export async function runProfile(
   // reconciliation, so the two passes stay fingerprint-comparable and the
   // filter is uniform across every tool.
   const exclude = profile.scan?.exclude ?? [];
-  const pass1 = applyExclusions(await executePlan(profile, ctx, exec), exclude);
-  const pass2 = applyExclusions(await executePlan(profile, ctx, exec), exclude);
+  const pass1 = applyExclusions(await executePlan(profile, ctx, exec), exclude, ctx.target);
+  const pass2 = applyExclusions(await executePlan(profile, ctx, exec), exclude, ctx.target);
   const results = reconcile(pass1, pass2);
   return {
     profile: profile.profile,
@@ -70,14 +70,30 @@ export async function runProfile(
  * kept — an unlocatable finding cannot honestly be attributed to an
  * exclusion. A control whose findings were all dropped stays "ok" with an
  * honest count in its detail.
+ *
+ * Exclusion matches paths RELATIVE TO THE SCAN TARGET (task 2.5 fix): each
+ * finding's file is normalised with toolFileToTarget() before matching.
+ * The runners already normalise their tools' output at the source (trivy
+ * reports target-relative natively; gitleaks/semgrep/osv-scanner are
+ * converted — see exclude.ts), so this is a uniform fallback that keeps one
+ * coordinate system even for paths a runner did not normalise. It preserves
+ * dogfood semantics (scan the repo root, fixtures/ findings are test data,
+ * drop them) AND makes a direct scan of an excluded directory honest:
+ * pointing the scan AT fixtures/x means its findings are the point of the
+ * scan, not test data tripping a repo scan. (Caught by the 2.5 correlation
+ * demos: the gitleaks half of corr-secret-dep was silently excluded when
+ * scanning fixtures/secret-dep-app.)
  */
 function applyExclusions(
   results: readonly ControlRunResult[],
   exclude: readonly string[],
+  target: string,
 ): ControlRunResult[] {
   if (exclude.length === 0) return [...results];
   return results.map((r) => {
-    const kept = r.findings.filter((f) => !f.file || !pathIsExcluded(f.file, exclude));
+    const kept = r.findings.filter(
+      (f) => !f.file || !pathIsExcluded(toolFileToTarget(f.file, target) ?? f.file, exclude),
+    );
     if (kept.length === r.findings.length) return r;
     const dropped = r.findings.length - kept.length;
     return {

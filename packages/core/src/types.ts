@@ -23,6 +23,12 @@ export const Finding = z.object({
   evidence: z.string(),
   /** Tool that produced it, e.g. "trivy", "semgrep", "gitleaks", "dns". */
   source: z.string(),
+  /**
+   * File location when the tool reports one, normalised by the runners to
+   * be RELATIVE TO THE SCAN TARGET (toolFileToTarget, checks/exclude.ts —
+   * task 2.5); the tool's original path is kept when the file lies outside
+   * the target or cannot be resolved.
+   */
   file: z.string().optional(),
   line: z.number().int().optional(),
   /**

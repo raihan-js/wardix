@@ -16,6 +16,7 @@
 
 import type { Control } from "../profile/schema";
 import type { Finding, Severity } from "../types";
+import { toolFileToTarget } from "./exclude";
 import { splitCommand, substitute } from "./spawn";
 import type { ControlRunResult, Executor, ScanContext } from "./types";
 
@@ -108,7 +109,9 @@ export async function runOsvControl(
             severity,
             evidence: `${name}@${version} — advisories: ${(group.ids ?? []).join(", ")}${group.aliases?.length ? ` (also ${group.aliases.join(", ")})` : ""} — max CVSS ${group.max_severity ?? "?"}`,
             source: control.check.tool,
-            file: result.source?.path,
+            // Normalised to target-relative coordinates at the source
+            // (osv-scanner reports absolute; see exclude.ts, task 2.5).
+            file: toolFileToTarget(result.source?.path, ctx.target),
             status: "confirmed",
             remediation: `${control.remediation.what} ${control.remediation.why} Fix: ${control.remediation.exact_fix}`,
           });
@@ -125,7 +128,9 @@ export async function runOsvControl(
             severity: "info",
             evidence: `${name}@${version} — ${vuln.summary ?? vuln.id ?? "vulnerable"}`,
             source: control.check.tool,
-            file: result.source?.path,
+            // Normalised to target-relative coordinates at the source
+            // (osv-scanner reports absolute; see exclude.ts, task 2.5).
+            file: toolFileToTarget(result.source?.path, ctx.target),
             status: "confirmed",
             remediation: `${control.remediation.what} ${control.remediation.why} Fix: ${control.remediation.exact_fix}`,
           });

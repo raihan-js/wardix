@@ -12,12 +12,19 @@
 // prefixes check_id with the config path ("profiles.toy.compiled.semgrep.
 // TOY-JS-01"), so matching is on the trailing segment.
 //
+// Coordinate fact (verified 2026-12-31): for a relative target, semgrep
+// reports result paths CWD-relative ("fixtures/toy-app/server.js"), not
+// target-relative. The runner normalises them to target-relative at the
+// source (toolFileToTarget, exclude.ts) so the exclusion matcher, the
+// correlation engine, and reports all see one coordinate system (task 2.5).
+//
 // Severity mapping (extra.severity, [A] engine policy): ERROR→high,
 // WARNING→medium, INFO→info.
 
 import { join } from "node:path";
 import type { Control } from "../profile/schema";
 import type { Finding, Severity } from "../types";
+import { toolFileToTarget } from "./exclude";
 import type { ControlRunResult, Executor, ScanContext } from "./types";
 import { findVenvSemgrep } from "./venv";
 
@@ -157,7 +164,8 @@ export async function runSemgrepGroup(
       severity: mapSemgrepSeverity(hit.extra?.severity),
       evidence: hit.extra?.message ?? control.check.pass_criteria,
       source: "semgrep",
-      file: hit.path,
+      // Normalised to target-relative coordinates at the source (see header).
+      file: toolFileToTarget(hit.path, ctx.target),
       line: hit.start?.line,
       status: "confirmed" as const,
       remediation: remediationText(control),

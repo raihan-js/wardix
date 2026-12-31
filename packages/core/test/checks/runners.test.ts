@@ -234,6 +234,41 @@ describe("runSemgrepGroup (recorded semgrep JSON)", () => {
     const results = await runSemgrepGroup([evalControl], ctx, canned({ stdout: broken }));
     expect(results[0]?.status).toBe("error");
   });
+
+  it("normalises CWD-relative hit paths to target-relative (task 2.5)", async () => {
+    // Verified 2026-12-31: for a relative target, semgrep reports result
+    // paths CWD-relative ("fixtures/toy-app/server.js"), not target-relative.
+    // The runner normalises at the source so exclusions and reports see one
+    // coordinate system.
+    const evalControl = control({
+      id: "TOY-JS-01",
+      check: {
+        tool: "semgrep",
+        compile: "semgrep",
+        rule: { kind: "no-eval" },
+        pass_criteria: "0 eval()",
+      },
+    });
+    const semgrepJson = JSON.stringify({
+      results: [
+        {
+          check_id: "profiles.toy.compiled.semgrep.TOY-JS-01",
+          path: "fixtures/toy-app/server.js",
+          start: { line: 8 },
+          extra: { message: "eval() call", severity: "WARNING" },
+        },
+      ],
+      errors: [],
+    });
+    const relCtx: ScanContext = { target: "fixtures/toy-app", profileDir: "/profiles/x" };
+    const results = await runSemgrepGroup(
+      [evalControl],
+      relCtx,
+      canned({ exitCode: 1, stdout: semgrepJson }),
+    );
+    expect(results[0]?.status).toBe("ok");
+    expect(results[0]?.findings[0]?.file).toBe("server.js");
+  });
 });
 
 describe("runGitleaksControl (recorded gitleaks report)", () => {
@@ -307,6 +342,60 @@ describe("runGitleaksControl (recorded gitleaks report)", () => {
     expect(parseGitleaksReport('{"a":1}')).toBeNull();
     expect(parseGitleaksReport("not json")).toBeNull();
     expect(parseGitleaksReport("[]")).toEqual([]);
+  });
+
+  // Task 2.5 coordinate fix: gitleaks reports File in whatever coordinate
+  // system --source was given (absolute for an absolute source, CWD-relative
+  // for a relative one — verified 2026-12-31). The runner normalises to
+  // target-relative at the source; these are the three coordinate cases.
+  function gitleaksWithReport(report: unknown): Executor {
+    return async (_cmd, args) => {
+      const i = args.indexOf("--report-path");
+      if (i >= 0) writeFileSync(args[i + 1] as string, JSON.stringify(report));
+      return { exitCode: 1, stdout: "", stderr: "", durationMs: 1 }; // 1 = leaks found
+    };
+  }
+
+  it("normalises an absolute report path inside the target", async () => {
+    const result = await runGitleaksControl(
+      secretControl,
+      ctx, // target "/scan/target"
+      gitleaksWithReport([
+        { RuleID: "generic-api-key", File: "/scan/target/sub/.env", StartLine: 3, Match: "X=1" },
+      ]),
+    );
+    expect(result.findings[0]?.file).toBe("sub/.env");
+  });
+
+  it("normalises a CWD-relative report path against the CWD (the 2.5 demo regression)", async () => {
+    // Real bug behind the missed correlation demos: a relative-target scan
+    // makes gitleaks report "<target>/<file>"; the exclusion matcher then
+    // double-counts the prefix and drops the control's own findings.
+    const relCtx: ScanContext = { target: "fixtures/secret-dep-app", profileDir: "/profiles/x" };
+    const result = await runGitleaksControl(
+      secretControl,
+      relCtx,
+      gitleaksWithReport([
+        {
+          RuleID: "generic-api-key",
+          File: "fixtures/secret-dep-app/.env",
+          StartLine: 1,
+          Match: "X=1",
+        },
+      ]),
+    );
+    expect(result.findings[0]?.file).toBe(".env");
+  });
+
+  it("keeps a report path outside the target unchanged (best effort)", async () => {
+    const result = await runGitleaksControl(
+      secretControl,
+      ctx,
+      gitleaksWithReport([
+        { RuleID: "generic-api-key", File: "/elsewhere/x/.env", StartLine: 1, Match: "X=1" },
+      ]),
+    );
+    expect(result.findings[0]?.file).toBe("/elsewhere/x/.env");
   });
 });
 
