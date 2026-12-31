@@ -15,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { AnchorSet, Finding, ScanReport, ToolchainReport } from "wardix-core";
+import type { AnchorSet, Correlation, Finding, ScanReport, ToolchainReport } from "wardix-core";
 import {
   aggregateVerdict,
   EncoderUnavailableError,
@@ -313,6 +313,48 @@ describe("renderScan", () => {
     expect(parsed.profile).toBe("toy");
     expect(parsed.verdict.passed).toBe(false);
     expect(parsed.verdict.failingControls).toContain("TOY-DF-02");
+  });
+
+  // Task 2.5 — cross-layer risk stories (additive; the verdict is unchanged).
+  const storyCorrelations: Correlation[] = [
+    {
+      id: "corr-secret-dep",
+      title: "A committed secret beside a vulnerable dependency stack",
+      story: "Rotate the secret and patch the dependencies as one task.",
+      severity: "high",
+      findingIds: ["f-1"],
+      controlIds: ["SEC-DEP-01", "SEC-SECRET-01"],
+      sources: ["gitleaks", "trivy"],
+    },
+  ];
+
+  it("renders risk stories when correlations are provided", () => {
+    const verdict = aggregateVerdict(profile, "/some/target", failReport.results);
+    const text = renderScan(profile, verdict, { json: false, correlations: storyCorrelations });
+    expect(text).toContain("Risk stories (1)");
+    expect(text).toContain("corr-secret-dep");
+    expect(text).toContain("via gitleaks + trivy");
+    // The verdict section is untouched by the stories.
+    expect(text).toContain("FAIL");
+  });
+
+  it("omits the risk-stories section when no rule fires", () => {
+    const verdict = aggregateVerdict(profile, "/some/target", failReport.results);
+    const text = renderScan(profile, verdict, { json: false });
+    expect(text).not.toContain("Risk stories");
+  });
+
+  it("JSON carries correlations only when non-empty (default stays byte-identical)", () => {
+    const verdict = aggregateVerdict(profile, "/some/target", failReport.results);
+    const base = JSON.parse(renderScan(profile, verdict, { json: true })) as Record<
+      string,
+      unknown
+    >;
+    expect(base.correlations).toBeUndefined();
+    const withStories = JSON.parse(
+      renderScan(profile, verdict, { json: true, correlations: storyCorrelations }),
+    ) as { correlations?: Correlation[] };
+    expect(withStories.correlations).toEqual(storyCorrelations);
   });
 });
 

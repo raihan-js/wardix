@@ -18,11 +18,13 @@ import { fileURLToPath } from "node:url";
 import {
   aggregateVerdict,
   type ControlRunResult,
+  type Correlation,
   createEncoderWall,
   createExplainerChain,
   detectToolchain,
   EncoderUnavailableError,
   type Explanation,
+  evaluateCorrelations,
   explainerInputFromVerdict,
   type Finding,
   findProfileDir,
@@ -299,11 +301,11 @@ export function renderStatus(
   return `${lines.join("\n")}\n`;
 }
 
-/** Render a scan verdict + findings + plain-language fixes (+ optional explanations). */
+/** Render a scan verdict + findings + plain-language fixes (+ optional explanations, correlations). */
 export function renderScan(
   profile: Profile,
   verdict: Verdict,
-  opts: { json: boolean; explanation?: Explanation },
+  opts: { json: boolean; explanation?: Explanation; correlations?: Correlation[] },
 ): string {
   if (opts.json) {
     const payload: Record<string, unknown> = {
@@ -314,6 +316,11 @@ export function renderScan(
     // The explanation key exists only when explanations were requested —
     // default --json output stays byte-identical to pre-2.4.
     if (opts.explanation) payload.explanation = opts.explanation;
+    // Same only-when-present pattern for task-2.5 correlations: default
+    // --json output stays byte-identical to pre-2.5.
+    if (opts.correlations && opts.correlations.length > 0) {
+      payload.correlations = opts.correlations;
+    }
     return `${JSON.stringify(payload, null, 2)}\n`;
   }
 
@@ -356,6 +363,18 @@ export function renderScan(
     );
     for (const f of unconfirmed) {
       lines.push(`  [unconfirmed] ${f.controlId}  ${f.title}`);
+    }
+    lines.push("");
+  }
+
+  // Task 2.5 — cross-layer risk stories. Additive narrative over the
+  // confirmed findings; the verdict above is unchanged by them.
+  if (opts.correlations && opts.correlations.length > 0) {
+    lines.push(`Risk stories (${String(opts.correlations.length)}) — cross-layer, deterministic:`);
+    for (const c of opts.correlations) {
+      lines.push(`  [${c.severity.toUpperCase()}] ${c.title} (${c.id})`);
+      lines.push(`    ${c.story}`);
+      lines.push(`    Evidence: ${c.controlIds.join(", ")} via ${c.sources.join(" + ")}`);
     }
     lines.push("");
   }
@@ -532,6 +551,10 @@ async function cmdScan(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
   const report = await deps.runProfile(profile, ctx);
   const verdict = deps.aggregateVerdict(profile, target, report.results);
 
+  // Task 2.5 — cross-layer correlation. Deterministic and additive: it never
+  // changes the verdict or the exit code below (they stay verdict-driven).
+  const correlations = evaluateCorrelations(verdict.findings);
+
   // Task 2.4 — opt-in explainer layer. Additive: it never changes the
   // verdict or the exit code below (they stay verdict-driven).
   let explanation: Explanation | undefined;
@@ -545,7 +568,7 @@ async function cmdScan(deps: Deps, args: ParsedArgs, io: Io): Promise<number> {
     explanation = await explainer.explain(explainerInputFromVerdict(verdict, requiredIds));
   }
 
-  io.stdout(renderScan(profile, verdict, { json: args.json, explanation }));
+  io.stdout(renderScan(profile, verdict, { json: args.json, explanation, correlations }));
   return verdict.passed ? 0 : 1;
 }
 

@@ -288,6 +288,91 @@ describe("wardix_scan", () => {
 });
 
 // ---------------------------------------------------------------------------
+// wardix_scan correlations (task 2.5) — deterministic cross-layer stories
+// ---------------------------------------------------------------------------
+
+describe("wardix_scan correlations (task 2.5)", () => {
+  it("omits the correlations key when no rule fires", async () => {
+    const client = await connectedClient(fakeDeps(failReport));
+    const res = await call(client, "wardix_scan", { profile: "toy" });
+    expect(res.isError).toBeFalsy();
+    const sc = res.structuredContent as Record<string, unknown>;
+    expect(sc.correlations).toBeUndefined();
+    const text = res.content.map((c) => c.text ?? "").join("\n");
+    expect(text).not.toContain("Risk stories");
+    await client.close();
+  });
+
+  it("attaches the container story when findings corroborate across tools", async () => {
+    // Three confirmed findings spanning trivy + semgrep → corr-container-
+    // escalation fires. The verdict is computed as usual; the stories ride
+    // alongside it (additive contract).
+    const storyReport: ScanReport = {
+      ...failReport,
+      results: [
+        {
+          controlId: "TOY-DF-01",
+          tool: "trivy",
+          status: "ok",
+          findings: [
+            finding({
+              controlId: "TOY-DF-01",
+              source: "trivy",
+              severity: "medium",
+              title: "base image not pinned",
+            }),
+          ],
+          durationMs: 1,
+        },
+        {
+          controlId: "TOY-DF-02",
+          tool: "trivy",
+          status: "ok",
+          findings: [
+            finding({
+              controlId: "TOY-DF-02",
+              source: "trivy",
+              severity: "high",
+              title: "runs as root",
+            }),
+          ],
+          durationMs: 1,
+        },
+        {
+          controlId: "TOY-JS-01",
+          tool: "semgrep",
+          status: "ok",
+          findings: [
+            finding({
+              controlId: "TOY-JS-01",
+              source: "semgrep",
+              severity: "high",
+              title: "eval() call site",
+            }),
+          ],
+          durationMs: 1,
+        },
+        { controlId: "TOY-DEP-01", tool: "trivy", status: "ok", findings: [], durationMs: 1 },
+      ],
+    };
+    const client = await connectedClient(fakeDeps(storyReport));
+    const res = await call(client, "wardix_scan", { profile: "toy" });
+    expect(res.isError).toBeFalsy();
+    const sc = res.structuredContent as {
+      verdict: { passed: boolean };
+      correlations?: Array<{ id: string; sources: string[] }>;
+    };
+    expect(sc.correlations).toHaveLength(1);
+    expect(sc.correlations?.[0].id).toBe("corr-container-escalation");
+    expect(sc.correlations?.[0].sources).toEqual(["semgrep", "trivy"]);
+    const text = res.content.map((c) => c.text ?? "").join("\n");
+    expect(text).toContain("Risk stories");
+    expect(text).toContain("corr-container-escalation");
+    await client.close();
+  });
+});
+
+// ---------------------------------------------------------------------------
 // wardix_scan explain (task 2.4) — opt-in explanation layer
 // ---------------------------------------------------------------------------
 

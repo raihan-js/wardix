@@ -35,6 +35,7 @@ import {
   detectToolchain,
   EncoderUnavailableError,
   type Explanation,
+  evaluateCorrelations,
   explainerInputFromVerdict,
   type Finding,
   findProfileDir,
@@ -177,7 +178,7 @@ const TOOLS = [
   {
     name: "wardix_scan",
     description:
-      "Run a wardix profile against a target. Every finding is re-proven by a deterministic double-run before it is reported. Returns the posture verdict (pass/fail + confidence), all findings with severity and location, and plain-language remediation (what / why / exact fix) for each. structuredContent carries the full JSON. Pass explain:true to additionally get model-generated per-finding explanations (Workers AI qwen3.8-27b; optional local Ollama hop; host-agent fallback when no provider is reachable).",
+      "Run a wardix profile against a target. Every finding is re-proven by a deterministic double-run before it is reported. Returns the posture verdict (pass/fail + confidence), all findings with severity and location, and plain-language remediation (what / why / exact fix) for each. Deterministic cross-layer risk stories (correlations) are attached automatically when findings from multiple tools corroborate one narrative — they never change the verdict. structuredContent carries the full JSON. Pass explain:true to additionally get model-generated per-finding explanations (Workers AI qwen3.8-27b; optional local Ollama hop; host-agent fallback when no provider is reachable).",
     inputSchema: SCAN_INPUT,
   },
   {
@@ -379,6 +380,10 @@ export function buildServer(deps: McpDeps = realDeps): Server {
         case "wardix_scan": {
           const { verdict, profile } = await scanAndJudge(deps, args);
           const fixes = fixList(verdict);
+          // Task 2.5 — cross-layer correlation. Deterministic and additive:
+          // with no rule firing the response stays byte-identical to pre-2.5
+          // (no correlations key). The verdict never changes.
+          const correlations = evaluateCorrelations(verdict.findings);
           // Task 2.4 — opt-in explanation layer. Additive: with the flag
           // omitted the response stays byte-identical to pre-2.4 (no model
           // call, no explanation key). The verdict never changes.
@@ -403,6 +408,17 @@ export function buildServer(deps: McpDeps = realDeps): Server {
             "",
             `Profile: ${profile.profile} v${String(profile.version)} (${profile.app_type})`,
             `Findings: ${verdict.findings.length} (confirmed: ${verdict.findings.filter((f) => f.status === "confirmed").length})`,
+            ...(correlations.length > 0
+              ? [
+                  "",
+                  "Risk stories (cross-layer, deterministic):",
+                  ...correlations.flatMap((c) => [
+                    `  [${c.severity.toUpperCase()}] ${c.title} (${c.id})`,
+                    `    ${c.story}`,
+                    `    Evidence: ${c.controlIds.join(", ")} via ${c.sources.join(" + ")}`,
+                  ]),
+                ]
+              : []),
             "",
             fixes.length > 0 ? "How to fix:" : "",
             ...fixes.map((f, i) => `  ${String(i + 1)}. ${f}`),
@@ -415,6 +431,7 @@ export function buildServer(deps: McpDeps = realDeps): Server {
             profile: profile.profile,
             verdict,
             fixes,
+            ...(correlations.length > 0 ? { correlations } : {}),
             ...(explanation ? { explanation } : {}),
           });
         }

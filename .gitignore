@@ -5,6 +5,10 @@ coverage/
 .env
 .env.*
 !.env.example
+# fixture demo targets (task 2.5): the planted .env IS the demo content —
+# the bare .env rule above silently skips it on `git add`, and a fresh
+# clone would lose the secret and fail to reproduce the demos.
+!fixtures/**/.env
 
 # spike evidence: commit result JSONs, ignore caches
 spikes/output/*
