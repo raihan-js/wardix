@@ -23,6 +23,13 @@ app_type: "small self-hosted web app (Node/Django/WordPress)"
 scan:
   exclude:
     - fixtures
+    # Evidence artifacts: generated eval output embeds planted secret strings
+    # verbatim (gitleaks evidence carries the match itself), so dogfood would
+    # flag its own evidence — the same test-data category as fixtures.
+    # Caught by the CI dogfood job (2026-12-31, 24 HIGH SEC-SECRET-01 findings
+    # in evals/output/redteam-2.6*.json); the redteam harness scans
+    # fixtures/redteam-app directly and is unaffected (task 2.5 semantics).
+    - evals/output
 
 controls:
   - id: SEC-DF-01
