@@ -28,7 +28,8 @@ fails if the badge ever drifts from that evidence.
 | Injection wall end-to-end (786 held-out items: fixtures + deepset + llmail + fp-emails + JBB) | **final TPR 28.1% / FPR 5.4%** (run 2026-12-26) — stage-1 TPR 99.1%, the llama-guard decoder is the documented bottleneck; threshold sweep flat | `evals/output/system-eval-classifier-2.3.json`; badge source for `scripts/make-eval-badge.mjs` |
 | Redteam vs a planted fixture (23 items across all 7 controls)                                 | **21 OK / 2 NOTE / 0 DEVIATION** — misses classified and documented honestly                                                                    | `evals/output/redteam-2.6.{json,md}`; repro: `node scripts/redteam-2.6.mjs`                    |
 | Free-tier cloud stack (Workers AI)                                                            | **in use** — guard (522 escalated calls) + explainer (smoke 3/3 aligned) ran on the free tier                                                   | `evals/output/{system-eval-classifier-2.3,explain-smoke}.json`                                 |
-| npm / PyPI publish                                                                            | not yet published                                                                                                                               | pending registry credentials                                                                   |
+| npm publish                                                                                   | **published** — `wardix`, `wardix-core`, `wardix-mcp` @ 0.1.2 (registry-install verified)                                                       | PyPI wrapper still pending registry credentials                                                |
+| Official MCP registry                                                                         | **live** — `io.github.raihan-js/wardix@0.1.2`, 1 of 427,542 servers (2027-01-01 full census)                                                    | `server.json`; listing verified via the registry API                                           |
 
 Wall honesty caveat: the encoder wall is a first-pass filter, **never an oracle**. `safe`
 is advisory-only; `uncertain` always escalates — the out-of-distribution caveat
@@ -108,7 +109,9 @@ scans with `node scripts/correlate-demos.mjs` (evidence:
 Phase 2 complete — the 786-item system eval is published, the opt-in explainer layer
 and deterministic correlation stories have shipped, the redteam pass scored 21 OK /
 2 NOTE / 0 DEVIATION (misses documented honestly), and the HF bundle + demo Space are
-public. All evidence lives under `evals/output/`. Phase 3 (Agensi + HF launch) is next.
+public. The MCP server is now listed in the official MCP registry
+(`io.github.raihan-js/wardix`). All evidence lives under `evals/output/`. Phase 3
+(Agensi + HF launch) is under way.
 
 ## License
 

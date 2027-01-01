@@ -42,4 +42,4 @@ export const Finding = z.object({
 });
 export type Finding = z.infer<typeof Finding>;
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.2";

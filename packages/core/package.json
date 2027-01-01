@@ -1,6 +1,6 @@
 {
   "name": "wardix-core",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "Wardix engine: profile loading, deterministic checks, wall provider adapters, verdict aggregation. Pure logic — no agent-framework dependencies.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",

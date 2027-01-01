@@ -1,0 +1,64 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.raihan-js/wardix",
+  "description": "Security for AI agents: scan a repo, get one re-verified verdict with plain-language fixes.",
+  "repository": {
+    "url": "https://github.com/raihan-js/wardix",
+    "source": "github"
+  },
+  "version": "0.1.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "wardix-mcp",
+      "version": "0.1.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "CLOUDFLARE_API_TOKEN",
+          "description": "Cloudflare API token for Workers AI (free tier) — enables the cloud guard and --explain. Optional: scans are deterministic and offline by default.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": true
+        },
+        {
+          "name": "CLOUDFLARE_ACCOUNT_ID",
+          "description": "Cloudflare account ID (inferred from a logged-in wrangler session when omitted).",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "WARDIX_OLLAMA_HOST",
+          "description": "Optional local Ollama host for the local explain hop (default http://127.0.0.1:11435).",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "WARDIX_EXPLAIN_LOCAL",
+          "description": "Set to try the local explain hop first before the cloud (see --explain-local).",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "WARDIX_PROFILES",
+          "description": "Directory to load security profiles from (overrides the bundled profiles directory).",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "WARDIX_HF_CACHE",
+          "description": "Cache directory for the local ONNX encoder model (default ~/.cache/wardix/hf).",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

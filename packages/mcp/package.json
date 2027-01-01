@@ -1,7 +1,8 @@
 {
   "name": "wardix-mcp",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "MCP server exposing wardix scan / verify / verdict / remediate tools to any agent runtime.",
+  "mcpName": "io.github.raihan-js/wardix",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
