@@ -21,6 +21,12 @@ jobs:
       # checkout has no dist until build runs.
       - run: npm run build
       - run: npm test
+      # Task 2.7 — the README eval badge is generated from the committed
+      # system-eval evidence (scripts/make-eval-badge.mjs). This gate keeps
+      # the published badge from drifting: the badge string must equal what
+      # the evidence generates, on every push/PR.
+      - name: Eval badge matches committed evidence
+        run: node scripts/make-eval-badge.mjs --check
 
   # Dogfood eval (roadmap task 1.8; docs/03 §"CI eval check", phantomwall/
   # AgentWall pattern): the repo's own tree must pass its own first profile —
