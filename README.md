@@ -11,21 +11,24 @@ fixes included. Drive it from any agent runtime via the `wardix` CLI or its MCP 
 The loop: **profile → check → explain → fix → verify → watch.**
 
 [![CI](https://github.com/raihan-js/wardix/actions/workflows/ci.yml/badge.svg)](https://github.com/raihan-js/wardix/actions/workflows/ci.yml)
+[![system eval (786 items): final TPR 28.1% · FPR 5.4%](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fraihan-js%2Fwardix%2Fmain%2Fevals%2Foutput%2Fbadge.json)](https://github.com/raihan-js/wardix/blob/main/evals/output/system-eval-classifier-2.3.json)
 
 ## Eval — honest numbers
 
-Everything below comes from real runs on 2026-12-24 on a fresh clone of this repo.
-No projections, no marketing numbers.
+Everything below comes from real runs whose output is committed under `evals/output/`.
+No projections, no marketing numbers. The eval badge at the top of this README is
+generated from the wall-benchmark evidence by `scripts/make-eval-badge.mjs`, and CI
+fails if the badge ever drifts from that evidence.
 
-| What was tested                       | Result                                                                                             | Evidence                                                                                                  |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| The repo's own scan (dogfood)         | **PASS** — confidence 100%, 0 findings, 5/5 required controls ran                                  | `npm run eval`; the CI `dogfood` job re-runs it on every push and PR                                      |
-| Negative control — can the eval fail? | **FAILs as designed** — exit 1, 3 findings                                                         | toy profile against a deliberately vulnerable fixture app                                                 |
-| Unit + integration suite              | **213/213 pass**                                                                                   | includes e2e against real trivy/semgrep/gitleaks binaries and the real ONNX encoder                       |
-| Injection wall (stage 1, local ONNX)  | **5/5** fixture injections flagged · **0/6** safe false positives · **2/2** held-out OOD escalated | real-encoder e2e; margin gap: safe ≤ −0.477 < +0.477 ≤ injection (13-sample fixture set, not a benchmark) |
-| Free-tier cloud-box run               | not yet run                                                                                        | Phase 1 exit gate                                                                                         |
-| npm / PyPI publish                    | not yet published                                                                                  | pending registry credentials                                                                              |
-| Stage-2 decoder guard                 | not built                                                                                          | Phase 2                                                                                                   |
+| What was tested                                                                               | Result                                                                                                                                          | Evidence                                                                                       |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| The repo's own scan (dogfood)                                                                 | **PASS** — confidence 100%, 0 findings, 5/5 required controls ran                                                                               | `npm run eval`; the CI `dogfood` job re-runs it on every push and PR                           |
+| Negative control — can the eval fail?                                                         | **FAILs as designed** — exit 1, 3 findings                                                                                                      | toy profile against a deliberately vulnerable fixture app                                      |
+| Unit + integration suite                                                                      | **327/327 pass**                                                                                                                                | includes e2e against real trivy/semgrep/gitleaks binaries and the real ONNX encoder            |
+| Injection wall end-to-end (786 held-out items: fixtures + deepset + llmail + fp-emails + JBB) | **final TPR 28.1% / FPR 5.4%** (run 2026-12-26) — stage-1 TPR 99.1%, the llama-guard decoder is the documented bottleneck; threshold sweep flat | `evals/output/system-eval-classifier-2.3.json`; badge source for `scripts/make-eval-badge.mjs` |
+| Redteam vs a planted fixture (23 items across all 7 controls)                                 | **21 OK / 2 NOTE / 0 DEVIATION** — misses classified and documented honestly                                                                    | `evals/output/redteam-2.6.{json,md}`; repro: `node scripts/redteam-2.6.mjs`                    |
+| Free-tier cloud stack (Workers AI)                                                            | **in use** — guard (522 escalated calls) + explainer (smoke 3/3 aligned) ran on the free tier                                                   | `evals/output/{system-eval-classifier-2.3,explain-smoke}.json`                                 |
+| npm / PyPI publish                                                                            | not yet published                                                                                                                               | pending registry credentials                                                                   |
 
 Wall honesty caveat: the encoder wall is a first-pass filter, **never an oracle**. `safe`
 is advisory-only; `uncertain` always escalates — the out-of-distribution caveat
@@ -102,9 +105,10 @@ scans with `node scripts/correlate-demos.mjs` (evidence:
 
 ## Status
 
-Phase 2 in progress — the system eval numbers are published (see
-`evals/output/`), the opt-in explainer layer and deterministic correlation
-stories have shipped; the redteam pass (task 2.6) is next.
+Phase 2 complete — the 786-item system eval is published, the opt-in explainer layer
+and deterministic correlation stories have shipped, the redteam pass scored 21 OK /
+2 NOTE / 0 DEVIATION (misses documented honestly), and the HF bundle + demo Space are
+public. All evidence lives under `evals/output/`. Phase 3 (Agensi + HF launch) is next.
 
 ## License
 

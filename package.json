@@ -2,7 +2,7 @@
   "name": "wardix",
   "private": true,
   "version": "0.1.0",
-  "description": "Anti-attack framework: a criteria layer plus a model wall that guards any AI agent. Model-agnostic, cloud-first. Scaffold — Phase 1 in progress.",
+  "description": "Anti-attack framework: a criteria layer plus a model wall that guards any AI agent. Model-agnostic, cloud-first.",
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
